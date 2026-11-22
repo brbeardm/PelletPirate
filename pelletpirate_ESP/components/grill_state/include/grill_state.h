@@ -53,6 +53,11 @@ typedef struct {
 // Ignite auto-disable threshold
 #define IGNITE_DISABLE_TEMP 115.0f
 
+// Shutdown burn-off length, seconds (V2 spec; Photon used 600). The
+// actuator owns the behavior; the LCD and web UIs render the countdown
+// from mode + shutdown_start_time.
+#define SHUTDOWN_BURNOFF_SEC 900
+
 // --- Alarm engine ---
 // Alarms are evaluated by grill_state_alarms_update() (called after each
 // temperature refresh) and mirrored by every interface (LCD banner, web).

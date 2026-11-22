@@ -12,6 +12,7 @@
 #include "grill_state.h"
 #include "encoder.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include <stdio.h>
 #include <time.h>
 
@@ -182,13 +183,22 @@ lv_obj_t *ui_dashboard_create(void)
 
     int y = 2;
 
-    // Cook Mode — compact
-    s_lbl_mode = lv_label_create(s_screen);
-    lv_obj_set_style_text_font(s_lbl_mode, &lv_font_montserrat_16, 0);
-    lv_obj_set_style_text_color(s_lbl_mode, UI_COLOR_ACCENT, 0);
-    lv_obj_set_pos(s_lbl_mode, 8, y);
+    // Top block: MODE and PELLETS as title-over-value stacks (inline
+    // "Mode: Super Smoke" and "Pellets: 100%" overlapped on one row);
+    // the FAN/AUG/IGN pills keep their original single-row spot.
+    lv_obj_t *title = lv_label_create(s_screen);
+    lv_label_set_text(title, "MODE");
+    lv_obj_set_style_text_font(title, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(title, UI_COLOR_TEXT_DIM, 0);
+    lv_obj_set_pos(title, 8, y);
 
-    // Actuator status, same row right-aligned: FAN AUG IGN, colored when on
+    title = lv_label_create(s_screen);
+    lv_label_set_text(title, "PELLETS");
+    lv_obj_set_style_text_font(title, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(title, UI_COLOR_TEXT_DIM, 0);
+    lv_obj_align(title, LV_ALIGN_TOP_RIGHT, -8 - 3 * 46, y);
+
+    // Actuator status, right-aligned: FAN AUG IGN, colored when on
     static const char *act_names[3] = { "FAN", "AUG", "IGN" };
     for (int i = 0; i < 3; i++) {
         s_lbl_act[i] = lv_label_create(s_screen);
@@ -197,8 +207,14 @@ lv_obj_t *ui_dashboard_create(void)
         lv_obj_set_style_text_color(s_lbl_act[i], UI_COLOR_TEXT_DIM, 0);
         lv_obj_align(s_lbl_act[i], LV_ALIGN_TOP_RIGHT, -8 - (2 - i) * 46, y);
     }
+    y += 16;
 
-    // Pellet hopper gauge, same row left of the actuator pills
+    // Values under their titles ("Shutdown 14:58" fits beside "100%")
+    s_lbl_mode = lv_label_create(s_screen);
+    lv_obj_set_style_text_font(s_lbl_mode, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(s_lbl_mode, UI_COLOR_ACCENT, 0);
+    lv_obj_set_pos(s_lbl_mode, 8, y);
+
     s_lbl_pellets = lv_label_create(s_screen);
     lv_obj_set_style_text_font(s_lbl_pellets, &lv_font_montserrat_16, 0);
     lv_obj_set_style_text_color(s_lbl_pellets, UI_COLOR_TEXT_DIM, 0);
@@ -218,7 +234,7 @@ lv_obj_t *ui_dashboard_create(void)
     lv_obj_set_style_text_font(s_lbl_current, &lv_font_montserrat_48, 0);
     lv_obj_set_style_text_color(s_lbl_current, lv_color_hex(0xFFFFFF), 0);
     lv_obj_align(s_lbl_current, LV_ALIGN_TOP_MID, 0, y);
-    y += 50;
+    y += 48;
 
     // TARGET
     lbl = lv_label_create(s_screen);
@@ -251,7 +267,7 @@ lv_obj_t *ui_dashboard_create(void)
     lv_obj_align(s_lbl_adjust, LV_ALIGN_TOP_MID, 0, y);
     lv_obj_add_flag(s_lbl_adjust, LV_OBJ_FLAG_HIDDEN);
 
-    y += 50;
+    y += 44;
 
     // Probe rows with ET/EST bars — bold fonts for distance readability
     for (int i = 0; i < NUM_MEAT_PROBES; i++) {
@@ -284,7 +300,7 @@ lv_obj_t *ui_dashboard_create(void)
         lv_obj_set_style_text_font(s_probes[i].lbl_goal, &lv_font_montserrat_20, 0);
         lv_obj_set_style_text_color(s_probes[i].lbl_goal, UI_COLOR_GREEN, 0);
         lv_obj_set_pos(s_probes[i].lbl_goal, 230, y);
-        y += 22;
+        y += 21;
 
         // Row 3: ET/EST progress bar with text overlays
         s_probes[i].bar = lv_bar_create(s_screen);
@@ -311,7 +327,7 @@ lv_obj_t *ui_dashboard_create(void)
         lv_obj_set_style_text_color(s_probes[i].lbl_est, lv_color_hex(0x000000), 0);
         lv_obj_set_pos(s_probes[i].lbl_est, 200, y + 1);
 
-        y += 24;
+        y += 23;
     }
 
     // Main button
@@ -364,19 +380,30 @@ void ui_dashboard_update(void)
     grill_state_lock();
     grill_state_t *gs = grill_state_get();
 
-    lv_label_set_text_fmt(s_lbl_mode, "Mode: %s", grill_mode_name(gs->mode));
+    // Mode value; during Shutdown append the burn-off countdown so the
+    // 15-minute fan-only phase visibly counts down ("Shutdown 14:58")
+    if (gs->mode == GRILL_MODE_SHUTDOWN) {
+        int rem = SHUTDOWN_BURNOFF_SEC -
+                  (int)((uint32_t)(esp_timer_get_time() / 1000000ULL) -
+                        gs->shutdown_start_time);
+        if (rem < 0) rem = 0;
+        lv_label_set_text_fmt(s_lbl_mode, "%s %d:%02d",
+                              grill_mode_name(gs->mode), rem / 60, rem % 60);
+    } else {
+        lv_label_set_text(s_lbl_mode, grill_mode_name(gs->mode));
+    }
 
     // Pellet gauge: -- when no sensor, color ladder green/yellow/red
     if (gs->hopper_pct < 0) {
-        lv_label_set_text(s_lbl_pellets, "Pellets: --");
+        lv_label_set_text(s_lbl_pellets, "--");
         lv_obj_set_style_text_color(s_lbl_pellets, UI_COLOR_TEXT_DIM, 0);
     } else {
-        lv_label_set_text_fmt(s_lbl_pellets, "Pellets: %d%%", gs->hopper_pct);
+        lv_label_set_text_fmt(s_lbl_pellets, "%d%%", gs->hopper_pct);
         lv_obj_set_style_text_color(s_lbl_pellets,
             gs->hopper_pct <= 10 ? UI_COLOR_RED :
             gs->hopper_pct <= 20 ? UI_COLOR_YELLOW : UI_COLOR_GREEN, 0);
     }
-    lv_obj_align(s_lbl_pellets, LV_ALIGN_TOP_RIGHT, -8 - 3 * 46, 2);
+    lv_obj_align(s_lbl_pellets, LV_ALIGN_TOP_RIGHT, -8 - 3 * 46, 18);
 
     char buf[48];
 

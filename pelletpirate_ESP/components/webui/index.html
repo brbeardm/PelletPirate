@@ -113,7 +113,7 @@ select{background:#111;color:#eee;border:2px solid #555;border-radius:8px;font-s
 <div id="logs" style="margin-top:6px"></div>
 <div class="lbl" style="margin-top:18px">PHONE ALERTS</div>
 <div id="podiv" style="display:none">
-<div style="color:#888;font-size:.75rem;margin:4px auto;max-width:400px">Install the <b>Pushover</b> app and paste your keys from pushover.net — safety alarms <b>siren until acknowledged</b>, even on silent</div>
+<div style="color:#888;font-size:.75rem;margin:4px auto;max-width:400px">Install the <b>Pushover</b> app and paste your keys from pushover.net — safety alarms <b>repeat until acknowledged</b>, even on silent (sounds are set in the Pushover app)</div>
 <div style="margin:6px 0">
   <input id="pouser" type="text" autocomplete="off" autocapitalize="off" placeholder="user key"
     style="background:#111;color:#eee;border:2px solid #555;border-radius:8px;font-size:.95rem;padding:9px;width:280px">
@@ -125,13 +125,6 @@ select{background:#111;color:#eee;border:2px solid #555;border-radius:8px;font-s
 </div>
 <div id="pomsg" style="color:#00D4AA;font-size:.8rem;min-height:1.1em"></div>
 </div>
-<div style="color:#888;font-size:.75rem;margin:4px auto;max-width:400px">Install the free <b>ntfy</b> app, subscribe to a topic name, enter the same topic here — every alarm buzzes your phone (even at 4 AM)</div>
-<div style="margin:6px 0">
-  <input id="ntopic" type="text" autocomplete="off" autocapitalize="off" placeholder="topic e.g. pirate-grill-4711"
-    style="background:#111;color:#eee;border:2px solid #555;border-radius:8px;font-size:.95rem;padding:9px;width:210px">
-  <button class="sm" style="height:42px" onclick="ntSave()">SAVE &amp; TEST</button>
-</div>
-<div id="ntmsg" style="color:#00D4AA;font-size:.8rem;min-height:1.1em"></div>
 <div id="hopdiv" style="display:none">
 <div class="lbl" style="margin-top:18px">PELLET HOPPER</div>
 <div id="hoplive" style="color:#888;font-size:.85rem;margin:6px 0">--</div>
@@ -300,7 +293,9 @@ function render(s){
     document.getElementById('tgt').textContent = s.tgt + '°F';
   }
   var m = document.getElementById('mode');
-  m.textContent = 'Mode: ' + s.mode;
+  m.textContent = 'Mode: ' + s.mode +
+    (s.mode === 'Shutdown' && s.sd > 0
+      ? ' · t-' + Math.floor(s.sd/60) + ':' + ('0'+(s.sd%60)).slice(-2) : '');
   m.className = 'mode' + (s.mode === 'Off' ? ' off' : '');
   var pe = document.getElementById('pel');
   if (s.pel !== undefined) {   // field exists on V5 boards only
@@ -820,7 +815,7 @@ async function hpCmd(c){
   }catch(e){ m.textContent = 'Failed'; }
 }
 
-// --- Phone alerts: Pushover (V4/V5 boards) + ntfy fallback ---
+// --- Phone alerts: Pushover ---
 async function poLoad(){
   try{
     var r = await fetch('/api/pushover');
@@ -839,22 +834,6 @@ async function poSave(){
     var r = await fetch('/api/pushover', { method:'POST', body: u + '\n' + k });
     if (r.ok) m.textContent = u ? 'Saved — test push sent, check your phone' : 'Pushover disabled';
     else m.textContent = await r.text();
-  }catch(e){ m.textContent = 'Save failed — try again'; }
-}
-async function ntLoad(){
-  try{
-    var r = await fetch('/api/ntfy');
-    var d = await r.json();
-    document.getElementById('ntopic').value = d.t || '';
-  }catch(e){}
-}
-async function ntSave(){
-  var t = document.getElementById('ntopic').value.trim();
-  var m = document.getElementById('ntmsg');
-  try{
-    var r = await fetch('/api/ntfy', { method:'POST', body: t });
-    if (r.ok) m.textContent = t ? 'Saved — test push sent, check your phone' : 'Alerts disabled';
-    else m.textContent = 'Rejected: letters, digits, - and _ only';
   }catch(e){ m.textContent = 'Save failed — try again'; }
 }
 
@@ -908,7 +887,6 @@ connectWS();
 loadLogs();
 loadProfiles();
 loadGraph();
-ntLoad();
 poLoad();
 hpLoad();
 pgList();

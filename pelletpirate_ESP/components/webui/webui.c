@@ -19,6 +19,7 @@
 #include "lwip/netdb.h"
 #include "esp_ota_ops.h"
 #include "esp_system.h"
+#include "esp_timer.h"
 #include "mdns.h"
 #include "grill_state.h"
 #include "cookprog.h"
@@ -73,10 +74,19 @@ static int build_status_json(char *buf, int len)
     grill_state_t *gs = grill_state_get();
     gs->wifi_rssi = rssi;
 
+    // Shutdown burn-off countdown (seconds remaining; 0 outside Shutdown)
+    int sd_rem = 0;
+    if (gs->mode == GRILL_MODE_SHUTDOWN) {
+        sd_rem = SHUTDOWN_BURNOFF_SEC -
+                 (int)((uint32_t)(esp_timer_get_time() / 1000000ULL) -
+                       gs->shutdown_start_time);
+        if (sd_rem < 0) sd_rem = 0;
+    }
+
     int n = snprintf(buf, len,
                      "{\"gt\":%.1f,\"tgt\":%d,\"mode\":\"%s\",\"rssi\":%d,"
                      "\"et\":%d,\"cs\":%lld,\"f\":%d,\"a\":%d,\"ig\":%d,"
-                     "\"al\":%d,\"alc\":%d,\"alt\":\"%s\",\"pv\":%lu,"
+                     "\"al\":%d,\"alc\":%d,\"alt\":\"%s\",\"pv\":%lu,\"sd\":%d,"
 #if CONFIG_PELLETPIRATE_BOARD_V5
                      "\"pel\":%d,"
 #endif
@@ -88,7 +98,7 @@ static int build_status_json(char *buf, int len)
                      gs->fan_on ? 1 : 0, gs->auger_on ? 1 : 0,
                      gs->igniter_on ? 1 : 0,
                      alarm ? 1 : 0, alarm_class, alarm_txt,
-                     (unsigned long)profiles_revision(),
+                     (unsigned long)profiles_revision(), sd_rem,
 #if CONFIG_PELLETPIRATE_BOARD_V5
                      gs->hopper_pct,
 #endif
@@ -627,80 +637,12 @@ static esp_err_t prog_resume_handler(httpd_req_t *req)
     return status_get_handler(req);
 }
 
-// --- Phone push notifications (ntfy.sh) ---
-// Every alarm transition fires a push to http://ntfy.sh/<topic>. The user
-// subscribes to the same topic in the ntfy app (free, no account). Topic
-// lives in NVS; empty = disabled. This is what turns a 4 AM Wrap alarm
-// from a banner in an empty backyard into a phone buzz.
-
-#define NTFY_NVS_KEY "ntfy_topic"
-
-static char s_ntfy_topic[48] = "";
-
-static void ntfy_load(void)
-{
-    nvs_handle_t h;
-    if (nvs_open("pelletpirate", NVS_READONLY, &h) == ESP_OK) {
-        size_t len = sizeof(s_ntfy_topic);
-        if (nvs_get_str(h, NTFY_NVS_KEY, s_ntfy_topic, &len) != ESP_OK) {
-            s_ntfy_topic[0] = '\0';
-        }
-        nvs_close(h);
-    }
-}
-
-// Minimal raw-socket HTTP POST: esp_http_client would pull ~80KB of
-// TLS machinery into an app partition with none to spare, and ntfy
-// accepts plain HTTP on port 80.
-static void ntfy_send(const char *msg)
-{
-    if (s_ntfy_topic[0] == '\0') return;
-
-    struct addrinfo hints = { .ai_family = AF_INET, .ai_socktype = SOCK_STREAM };
-    struct addrinfo *res = NULL;
-    if (getaddrinfo("ntfy.sh", "80", &hints, &res) != 0 || !res) {
-        ESP_LOGW(TAG, "ntfy: DNS lookup failed");
-        return;
-    }
-    int s = socket(res->ai_family, res->ai_socktype, 0);
-    if (s < 0) { freeaddrinfo(res); return; }
-    struct timeval tv = { .tv_sec = 5 };
-    setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
-    setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
-    if (connect(s, res->ai_addr, res->ai_addrlen) != 0) {
-        ESP_LOGW(TAG, "ntfy: connect failed");
-        close(s);
-        freeaddrinfo(res);
-        return;
-    }
-    freeaddrinfo(res);
-
-    char req[384];
-    int n = snprintf(req, sizeof(req),
-                     "POST /%s HTTP/1.1\r\n"
-                     "Host: ntfy.sh\r\n"
-                     "Title: PelletPirate\r\n"
-                     "Content-Type: text/plain\r\n"
-                     "Content-Length: %d\r\n"
-                     "Connection: close\r\n\r\n%s",
-                     s_ntfy_topic, (int)strlen(msg), msg);
-    bool ok = (n > 0 && n < (int)sizeof(req) && send(s, req, n, 0) == n);
-    if (ok) {
-        char resp[64];
-        recv(s, resp, sizeof(resp), 0);   // wait for the server's verdict
-        ESP_LOGI(TAG, "ntfy push: %s", msg);
-    } else {
-        ESP_LOGW(TAG, "ntfy: send failed");
-    }
-    close(s);
-}
-
 #if CONFIG_IDF_TARGET_ESP32S3
 // --- Pushover (https://pushover.net) ---
-// Real iOS/Android alerting: emergency priority repeats the siren every
-// 30s until acknowledged on the phone and bypasses silent mode — ntfy
-// can't do any of that on iPhone. Needs TLS, which only the S3 targets
-// have flash room for; V2 stays on plain-HTTP ntfy.
+// Real iOS/Android alerting: emergency priority repeats the alert every
+// 30s until acknowledged on the phone and bypasses silent mode. Needs
+// TLS, so S3 targets only. (ntfy, the old plain-HTTP fallback for the
+// TLS-less V2 boards, was removed 2026-11 when V2 was retired.)
 
 #define PO_USER_NVS_KEY  "po_user"
 #define PO_TOKEN_NVS_KEY "po_token"
@@ -741,8 +683,10 @@ static void form_escape(char *dst, int len, const char *src)
     dst[n] = '\0';
 }
 
-// pri 2 = emergency (siren repeats every 30s until acknowledged, 1h max),
-// 1 = high (breaks through quiet hours), 0 = normal
+// pri 2 = emergency (repeats every 30s until acknowledged, 1h max),
+// 1 = high (breaks through quiet hours), 0 = normal. No sound param:
+// every message plays the sound the user picked in the Pushover app
+// (sender-specified sounds override app defaults, which read as broken).
 static void pushover_send(const char *msg, int pri)
 {
     if (s_po_user[0] == '\0' || s_po_token[0] == '\0') return;
@@ -753,7 +697,7 @@ static void pushover_send(const char *msg, int pri)
     int n = snprintf(body, sizeof(body),
                      "token=%s&user=%s&title=PelletPirate&message=%s&priority=%d%s",
                      s_po_token, s_po_user, esc, pri,
-                     pri >= 2 ? "&retry=30&expire=3600&sound=siren" : "");
+                     pri >= 2 ? "&retry=30&expire=3600" : "");
     if (n <= 0 || n >= (int)sizeof(body)) return;
 
     esp_http_client_config_t cfg = {
@@ -778,23 +722,23 @@ static void pushover_send(const char *msg, int pri)
 }
 #endif // CONFIG_IDF_TARGET_ESP32S3
 
-// Route an alarm to whichever service is configured; Pushover wins
-// because it is the one that can actually wake the user up.
+// Route an alarm to Pushover (the only push service since ntfy removal)
 static void push_send(const char *msg, int pri)
 {
 #if CONFIG_IDF_TARGET_ESP32S3
-    if (s_po_user[0] && s_po_token[0]) { pushover_send(msg, pri); return; }
+    pushover_send(msg, pri);
+#else
+    (void)msg; (void)pri;   // no push service on non-S3 targets
 #endif
-    (void)pri;   // ntfy path has no priority support (plain default push)
-    ntfy_send(msg);
 }
 
 static bool push_configured(void)
 {
 #if CONFIG_IDF_TARGET_ESP32S3
-    if (s_po_user[0] && s_po_token[0]) return true;
+    return s_po_user[0] && s_po_token[0];
+#else
+    return false;
 #endif
-    return s_ntfy_topic[0] != '\0';
 }
 
 // Watch every alarm source for →ACTIVE transitions and push each one
@@ -902,49 +846,6 @@ static void push_task(void *arg)
     }
 }
 
-// GET /api/ntfy — current topic; POST /api/ntfy — save topic (empty
-// disables) and send a test push
-static esp_err_t ntfy_get_handler(httpd_req_t *req)
-{
-    char buf[128];
-    char esc[64];
-    json_escape(esc, sizeof(esc), s_ntfy_topic);
-    snprintf(buf, sizeof(buf), "{\"t\":\"%s\"}", esc);
-    httpd_resp_set_type(req, "application/json");
-    return httpd_resp_send(req, buf, HTTPD_RESP_USE_STRLEN);
-}
-
-static esp_err_t ntfy_post_handler(httpd_req_t *req)
-{
-    char body[48] = { 0 };
-    int recv_len = req->content_len < (int)sizeof(body) - 1
-                       ? req->content_len : (int)sizeof(body) - 1;
-    int r = httpd_req_recv(req, body, recv_len);
-    if (r < 0) {
-        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "bad body");
-        return ESP_FAIL;
-    }
-    // Topic = URL path segment: keep it strictly safe characters
-    for (char *c = body; *c; c++) {
-        if (!((*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') ||
-              (*c >= '0' && *c <= '9') || *c == '-' || *c == '_')) {
-            httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST,
-                                "topic: letters/digits/-/_ only");
-            return ESP_FAIL;
-        }
-    }
-    strlcpy(s_ntfy_topic, body, sizeof(s_ntfy_topic));
-    nvs_handle_t h;
-    if (nvs_open("pelletpirate", NVS_READWRITE, &h) == ESP_OK) {
-        nvs_set_str(h, NTFY_NVS_KEY, s_ntfy_topic);
-        nvs_commit(h);
-        nvs_close(h);
-    }
-    ESP_LOGI(TAG, "ntfy topic set to '%s'", s_ntfy_topic);
-    if (s_ntfy_topic[0]) ntfy_send("Notifications enabled - you're connected!");
-    return ntfy_get_handler(req);
-}
-
 #if CONFIG_IDF_TARGET_ESP32S3
 // GET /api/pushover — stored keys; POST — "userkey\ntoken" (empty body
 // disables) saved to NVS, then a test push
@@ -999,7 +900,10 @@ static esp_err_t pushover_post_handler(httpd_req_t *req)
         nvs_close(h);
     }
     ESP_LOGI(TAG, "pushover %s", s_po_user[0] ? "keys set" : "disabled");
-    if (s_po_user[0]) pushover_send("Notifications enabled - you're connected!", 0);
+    // Priority 1 so the test behaves like a real alert: plays the user's
+    // high-priority sound and breaks through quiet hours (a pri-0 test is
+    // silently swallowed by DND/quiet hours and reads as "button broken").
+    if (s_po_user[0]) pushover_send("Test alert - you're connected!", 1);
     return pushover_get_handler(req);
 }
 #endif // CONFIG_IDF_TARGET_ESP32S3
@@ -1484,12 +1388,6 @@ static void start_webserver(void)
     const httpd_uri_t update = {
         .uri = "/update", .method = HTTP_GET, .handler = update_get_handler,
     };
-    const httpd_uri_t ntfy_g = {
-        .uri = "/api/ntfy", .method = HTTP_GET, .handler = ntfy_get_handler,
-    };
-    const httpd_uri_t ntfy_p = {
-        .uri = "/api/ntfy", .method = HTTP_POST, .handler = ntfy_post_handler,
-    };
     const httpd_uri_t prog_ls = {
         .uri = "/api/programs", .method = HTTP_GET, .handler = prog_list_handler,
     };
@@ -1526,8 +1424,6 @@ static void start_webserver(void)
     httpd_register_uri_handler(s_server, &ws);
     httpd_register_uri_handler(s_server, &ota);
     httpd_register_uri_handler(s_server, &update);
-    httpd_register_uri_handler(s_server, &ntfy_g);
-    httpd_register_uri_handler(s_server, &ntfy_p);
 #if CONFIG_IDF_TARGET_ESP32S3
     const httpd_uri_t po_g = {
         .uri = "/api/pushover", .method = HTTP_GET, .handler = pushover_get_handler,
@@ -1767,14 +1663,11 @@ void webui_init(void)
 
     xTaskCreate(ws_push_task, "ws_push", 4096, NULL, 4, NULL);
 
-    // Phone push notifications on alarm transitions
-    ntfy_load();
+    // Phone push notifications on alarm transitions (Pushover, S3 only)
 #if CONFIG_IDF_TARGET_ESP32S3
     pushover_load();
     // TLS handshake runs in this task — needs the extra stack
     xTaskCreate(push_task, "push", 8192, NULL, 3, NULL);
-#else
-    xTaskCreate(push_task, "ntfy_push", 4096, NULL, 3, NULL);
 #endif
 
     // Raise the setup AP if we haven't connected within 25s of boot.

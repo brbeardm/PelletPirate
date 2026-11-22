@@ -55,7 +55,8 @@ static const double SMOKE_ON_SEC = 15.0;
 static const int    P_SETTING_SMOKE = 2;    // off = 45 + P*10
 static const int    P_SETTING_SUPER = 4;
 static const double IGNITER_MAX_ON_SEC = 1200.0;  // 20 min safety timeout
-static const double SHUTDOWN_BURNOFF_SEC = 900.0; // 15 min (V2 spec; Photon used 600)
+// SHUTDOWN_BURNOFF_SEC lives in grill_state.h so the UIs can render the
+// burn-off countdown from the same number.
 static const double RTD_FAULT_SHUTDOWN_SEC = 30.0; // grill sensor dead this long -> burn-off
 
 // Flame-out: sensor healthy but the fire died. Conservative on purpose —
@@ -68,9 +69,10 @@ static const double FLAMEOUT_SEC = 600.0;    // ...for this long -> burn-off
 // 2s burst period: at 50% duty that's 1s on / 1s off — the impeller never
 // spins down, giving quasi-continuous reduced airflow (integral-cycle
 // control; the MOC3063 zero-cross driver forbids real PWM/phase-angle).
-// Was 30s, which audibly stopped the fan for 15s stretches. LISTENING
-// TEST REQUIRED on the real fan: if it hums/surges, fall back to 30s or
-// set FAN_MIN_DUTY=1.0.
+// Was 30s, which audibly stopped the fan for 15s stretches. Listening
+// test PASSED on the real fan 2026-11-21 (V5 inaugural burn): no hum or
+// surge at the 2s cycle. Fallback if a different fan ever misbehaves:
+// 30s cycle or FAN_MIN_DUTY=1.0.
 static const double FAN_CYCLE_SEC = 2.0;
 static const double FAN_BAND_F = 10.0;      // pulse fan when within +/- this of target
 static const double FAN_MIN_DUTY = 0.5;
