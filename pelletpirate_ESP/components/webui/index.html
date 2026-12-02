@@ -56,6 +56,7 @@ select{background:#111;color:#eee;border:2px solid #555;border-radius:8px;font-s
 </style>
 </head>
 <body>
+<div id="staleban" style="display:none;position:sticky;top:0;z-index:50;background:#B00020;color:#fff;font-weight:bold;text-align:center;padding:10px;font-size:.95rem">⚠ DISCONNECTED — readings are STALE, do not trust them</div>
 <h1>PELLETPIRATE</h1>
 <div class="alarm" id="alarm" onclick="ackAlarm()">
   <span id="altxt"></span><br><span class="hint">tap to silence</span>
@@ -283,6 +284,8 @@ var lastPv = null;
 
 function render(s){
   last = s;
+  lastDataMs = Date.now();        // stamp every real update for the staleness watchdog
+  markFresh();
   // Profile list changed (LCD or web save/delete) — re-fetch it
   if (s.pv !== undefined && s.pv !== lastPv) { lastPv = s.pv; loadProfiles(); }
   document.getElementById('wifist').textContent =
@@ -366,11 +369,47 @@ function render(s){
   }
 }
 
+// --- Staleness watchdog ---------------------------------------------------
+// A frozen dashboard showing confident numbers is worse than no dashboard:
+// it once hid a flame-out+shutdown behind an hour-old 278F. Stamp every
+// update, and if none arrives for STALE_MS, gray everything and shout.
+var lastDataMs = 0;
+var STALE_MS = 15000;             // no data for 15s => stale
+var wasStale = true;             // start stale until the first real packet
+function markFresh(){
+  if (wasStale){
+    wasStale = false;
+    document.getElementById('staleban').style.display = 'none';
+    document.body.style.opacity = '1';
+    document.getElementById('link').textContent = 'live';
+  }
+}
+function markStale(){
+  if (!wasStale){
+    wasStale = true;
+    document.getElementById('staleban').style.display = 'block';
+    document.body.style.opacity = '0.45';   // visibly dim the whole UI
+    document.getElementById('link').textContent = 'STALE — no data';
+  }
+}
+function staleCheck(){
+  if (lastDataMs === 0 || Date.now() - lastDataMs > STALE_MS) markStale();
+}
+setInterval(staleCheck, 2000);
+// iOS/Safari freezes background tabs; on return, force a fresh fetch and stay
+// stale-marked until real data lands rather than trusting the frozen screen.
+document.addEventListener('visibilitychange', function(){
+  if (!document.hidden){ staleCheck(); poll(); }
+});
+
 async function poll(){
   try{
     var r = await fetch('/api/status');
+    if (!r.ok) throw new Error('http ' + r.status);
     render(await r.json());
-  }catch(e){}
+  }catch(e){
+    staleCheck();   // surface the failure instead of silently holding old values
+  }
 }
 
 function connectWS(){

@@ -327,9 +327,15 @@ void grill_state_alarms_update(void)
                 s_state.grill_alarm = ALARM_IDLE;
             }
         }
+        // Deliberate lid-open (tending) stands the drop alarm down and resets
+        // the dwell — the actuator flags it on a fast drop it knows control
+        // can't have caused. A genuinely dead fire still rings once the grace
+        // lapses and the flame-out shutdown remains the hard backstop.
+        bool tending = (s_state.tend_until_sec != 0 &&
+                        now_sec() < s_state.tend_until_sec);
         // Dwell: a lid-open or wind gust dips 30-40F and recovers well
         // inside a minute; only a sustained drop fires the alarm.
-        if (s_state.grill_reached_band && t > 0 && t < target - GRILL_DROP_BAND_F) {
+        if (!tending && s_state.grill_reached_band && t > 0 && t < target - GRILL_DROP_BAND_F) {
             if (s_drop_below_since == 0) {
                 s_drop_below_since = now_sec();
             } else if (now_sec() - s_drop_below_since >= GRILL_DROP_DWELL_S &&

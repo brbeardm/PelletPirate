@@ -21,6 +21,7 @@ static const char *TAG = "hopper";
 #include "esp_adc/adc_oneshot.h"
 #include "esp_adc/adc_cali.h"
 #include "esp_adc/adc_cali_scheme.h"
+#include "esp_timer.h"
 #include "nvs.h"
 #include "grill_state.h"
 
@@ -50,6 +51,18 @@ static const char *TAG = "hopper";
 #define TIER_CRIT         10
 #define TIER_REARM        5
 
+// Published-level plausibility filter. A hopper drains over HOURS, so the
+// shown % must never lurch. Slew-limit normal drift (this is what kills the
+// surface-slosh bounce) and require a big jump to persist before trusting it
+// (that is how a genuine refill or scoop still registers, ~30 s later).
+#define PCT_SLEW          2       // max % the shown level moves per 3 s update
+#define PCT_STEP_BIG      10      // a jump larger than this needs confirmation
+#define PCT_CONFIRM_MS    30000   // and must hold this long to be accepted
+// Overfull latch: pellets heaped into the Sharp's <4 cm blind zone collapse
+// its output toward 0 V (reads like "absent"). If the level was near-full
+// just before the collapse, show 100 % instead of '--'.
+#define OVERFULL_NEAR_MV  1900
+
 #define NVS_NS            "pelletpirate"
 #define NVS_KEY_DEPTH     "hop_depth"     // tenths of an inch, 0 = unset
 #define NVS_KEY_EMPTY     "hop_emv"       // captured endpoints, -1 = unset
@@ -64,6 +77,13 @@ static volatile int s_mv = -1;            // smoothed; -1 = no sample yet
 static volatile int s_depth_tenths = 0;
 static volatile int s_empty_mv = -1;
 static volatile int s_full_mv = -1;
+
+// Plausibility-filtered published level (what the UIs and alerts see).
+static volatile int s_pct_pub = -1;       // -1 = no sensor / no cal
+static int     s_pct_cand = -1;           // pending big-step candidate
+static int64_t s_pct_cand_ms = 0;
+static bool    s_overfull = false;        // blind-zone overfull latch
+static int     s_last_valid_mv = -1;      // last mv in the valid (>=ABSENT) range
 
 static int s_tier = 0;                    // current alert tier (0/20/10)
 static bool s_absent_logged = false;
@@ -94,6 +114,30 @@ static int curve_mv_at(float dist_in)
 {
     float mv = CURVE_MV_NEAR - (dist_in * 2.54f - CURVE_NEAR_CM) * CURVE_MV_PER_CM;
     return (int)mv;
+}
+
+static int64_t now_ms(void) { return esp_timer_get_time() / 1000; }
+
+// Feed a raw level (-1 = none) through the slew + confirm filter so the
+// published value can't move faster than a hopper physically drains.
+static void pct_filter_update(int raw)
+{
+    if (raw < 0) { s_pct_pub = -1; s_pct_cand = -1; return; }
+    if (s_pct_pub < 0) { s_pct_pub = raw; s_pct_cand = -1; return; }  // first good read
+    int d = raw - s_pct_pub;
+    if (d >= -PCT_STEP_BIG && d <= PCT_STEP_BIG) {
+        if (d > PCT_SLEW) d = PCT_SLEW; else if (d < -PCT_SLEW) d = -PCT_SLEW;
+        s_pct_pub += d;                 // normal drift, slew-limited (slosh dies here)
+        s_pct_cand = -1;
+    } else {                            // big jump: trust only if it persists
+        int cd = raw - s_pct_cand;
+        if (s_pct_cand < 0 || cd > PCT_STEP_BIG || cd < -PCT_STEP_BIG) {
+            s_pct_cand = raw; s_pct_cand_ms = now_ms();     // (re)start confirmation
+        } else if (now_ms() - s_pct_cand_ms >= PCT_CONFIRM_MS) {
+            s_pct_pub = raw; s_pct_cand = -1;               // confirmed -> snap
+        }
+        // else: hold the last trusted value while the candidate proves itself
+    }
 }
 
 // -1 when no usable calibration; else 0-100
@@ -158,17 +202,32 @@ static void hopper_task(void *arg)
         }
 
         int mv = s_mv;
-        int pct = -1;
+        int raw;
         if (mv >= ABSENT_MV) {
-            pct = compute_pct(mv);
+            raw = compute_pct(mv);
+            s_last_valid_mv = mv;
+            s_overfull = false;                 // a real reading clears the latch
             if (s_absent_logged) {
                 ESP_LOGI(TAG, "sensor detected (%d mV)", mv);
                 s_absent_logged = false;
             }
-        } else if (mv >= 0 && !s_absent_logged) {
-            ESP_LOGW(TAG, "no sensor on J9 (%d mV) — gauge shows '--'", mv);
-            s_absent_logged = true;
+        } else if (mv >= 0 && s_last_valid_mv >= OVERFULL_NEAR_MV) {
+            // Collapsed into the blind zone from near-full = overfull, not absent
+            raw = 100;
+            if (!s_overfull) {
+                ESP_LOGI(TAG, "overfull: blind-zone collapse from %d mV — pinning 100%%",
+                         s_last_valid_mv);
+                s_overfull = true;
+            }
+        } else {
+            raw = -1;                            // genuinely absent / no sensor
+            if (mv >= 0 && !s_absent_logged) {
+                ESP_LOGW(TAG, "no sensor on J9 (%d mV) — gauge shows '--'", mv);
+                s_absent_logged = true;
+            }
         }
+        pct_filter_update(raw);
+        int pct = s_pct_pub;
 
         // Alert ladder (worsen immediately, recover with hysteresis)
         if (pct < 0) {
@@ -230,7 +289,7 @@ void hopper_get_info(int *mv, int *pct, int *depth_tenths,
                      int *empty_mv, int *full_mv)
 {
     if (mv) *mv = s_mv;
-    if (pct) *pct = (s_mv >= ABSENT_MV) ? compute_pct(s_mv) : -1;
+    if (pct) *pct = s_pct_pub;   // plausibility-filtered (same value the task publishes)
     if (depth_tenths) *depth_tenths = s_depth_tenths;
     if (empty_mv) *empty_mv = s_empty_mv;
     if (full_mv) *full_mv = s_full_mv;

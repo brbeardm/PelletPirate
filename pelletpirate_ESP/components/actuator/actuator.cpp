@@ -97,6 +97,17 @@ static const double SMOKE_ADJ_SEC = 90.0;     // one P step per this interval
 static const double AUGER_STAGGER_SEC = 2.0;
 static const double IGNITER_STAGGER_SEC = 4.0;
 
+// Lid-open / "tending" grace. A fast temp drop the PID can't cause (lid
+// closed, control never crashes the pit this quickly) means the user opened
+// up to work the food. Flag a bounded grace so deliberate tending doesn't
+// read as a dead fire: the temp-drop & starve ALARMS stand down, and the
+// flame-out shutdown CLOCK pauses (it is not cancelled — a truly dead fire
+// still shuts down once the grace lapses, and the igniter assist runs the
+// whole time trying to relight). SAFETY: grace only ever DELAYS protection.
+static const double LID_OPEN_DROP_F = 25.0;   // drop this fast over the window = lid open
+static const double LID_CHECK_SEC   = 20.0;   // evaluation window
+static const double TEND_GRACE_SEC  = 300.0;  // grace after the last fast drop
+
 static pid *s_pid = nullptr;
 static double s_u = U_MIN;                  // current auger duty
 
@@ -112,6 +123,9 @@ static double s_igniter_on_since = 0;       // 0 = igniter off
 static double s_active_since = 0;           // when we last left OFF (0 = in OFF)
 static double s_fault_since = 0;            // grill RTD reading 0.0 in an active mode
 static double s_flameout_since = 0;         // temp sustained far below target
+static double s_lid_check_temp = 0;         // temp at the last lid-open checkpoint
+static double s_lid_check_time = 0;         // 0 = no checkpoint yet
+static double s_tending_until = 0;          // grace deadline (0 = not tending)
 static grill_mode_t s_prev_mode = GRILL_MODE_OFF;
 static int s_prev_target = -1;              // for mid-cook target persist
 
@@ -190,6 +204,7 @@ static void actuator_task(void *arg)
                      grill_mode_name(s_prev_mode), grill_mode_name(mode), temp, target);
             s_fault_since = 0;  // each mode gets a fresh sensor-fault grace period
             s_flameout_since = 0;
+            s_lid_check_time = 0; s_tending_until = 0;   // fresh lid-open tracking
             s_starve_count = 0; s_starve_idx = 0;   // fresh starvation window
             s_smoke_p_offset = 0; s_smoke_last_adj = now;
             if (mode == GRILL_MODE_COOK || mode == GRILL_MODE_KEEP_WARM) {
@@ -230,6 +245,25 @@ static void actuator_task(void *arg)
             grill_state_persist_run(mode, target);
         }
         s_prev_target = target;
+
+        // Lid-open / tending detection: watch for a drop faster than control
+        // can cause over LID_CHECK_SEC. Each qualifying drop re-arms the
+        // grace, so it also covers the slow recovery climb after the lid shuts.
+        if (mode == GRILL_MODE_COOK || mode == GRILL_MODE_KEEP_WARM) {
+            if (s_lid_check_time == 0) { s_lid_check_temp = temp; s_lid_check_time = now; }
+            if (now - s_lid_check_time >= LID_CHECK_SEC) {
+                if (temp > 0 && (s_lid_check_temp - temp) >= LID_OPEN_DROP_F) {
+                    if (now >= s_tending_until)
+                        ESP_LOGI(TAG, "lid-open detected (%.0f->%.0fF) — %.0fs tending grace",
+                                 s_lid_check_temp, temp, TEND_GRACE_SEC);
+                    s_tending_until = now + TEND_GRACE_SEC;
+                }
+                s_lid_check_temp = temp; s_lid_check_time = now;
+            }
+        } else {
+            s_lid_check_time = 0; s_tending_until = 0;
+        }
+        bool tending = (now < s_tending_until);
 
         bool fan = false, aug = false, ign = false;
         double fan_level = -1.0;  // V5 phase level; -1 = follow fan on/off
@@ -314,7 +348,11 @@ static void actuator_task(void *arg)
                 ESP_LOGI(TAG, "PID: temp=%.1fF target=%d u=%.2f", temp, target, s_u);
             }
             aug = burst_cycle(&s_auger, now, PID_CYCLE_SEC, s_u);
-            ign = (temp > 0 && temp < IGNITE_DISABLE_TEMP);  // flame-out recovery
+            // Igniter assist: below 115F as always, AND whenever a flame-out
+            // is being watched (pit deep below target) so we actively try to
+            // relight a dying fire — instead of waiting out the clock with the
+            // igniter dark, which is how a lid-open flame-out stayed dead.
+            ign = (temp > 0 && (temp < IGNITE_DISABLE_TEMP || s_flameout_since != 0));
 
             // Fan modulation once temp settles into the band; air scales
             // with fuel (duty tied to PID output).
@@ -364,6 +402,12 @@ static void actuator_task(void *arg)
                 s_flameout_since = now;
                 ESP_LOGW(TAG, "possible flame-out: %.0fF vs target %d — watching %.0fs",
                          temp, target, FLAMEOUT_SEC);
+            }
+            if (tending) {
+                // Deliberate lid-open: pause the clock (hold elapsed) so a long
+                // tend doesn't trip the shutdown. Bounded — grace lapses, then
+                // the clock resumes. The igniter assist above runs throughout.
+                s_flameout_since += 1.0;   // loop is 1 Hz; keeps elapsed constant
             } else if ((now - s_flameout_since) > FLAMEOUT_SEC) {
                 ESP_LOGE(TAG, "SAFETY: flame-out suspected (%.0fF, %.0fF below target "
                          "for %.0f s) — forcing SHUTDOWN",
@@ -389,7 +433,8 @@ static void actuator_task(void *arg)
             if (s_starve_count >= STARVE_RING) {
                 float oldest = s_starve_ring[s_starve_idx];  // next write slot = oldest
                 bool starving = (s_u >= STARVE_U_MIN) &&
-                                (temp <= oldest - (float)STARVE_DROP_F);
+                                (temp <= oldest - (float)STARVE_DROP_F) &&
+                                !tending;   // a lid-open mimics starvation — stand down
                 grill_state_lock();
                 alarm_state_t pa = gs->pellet_alarm;
                 if (starving && pa == ALARM_IDLE) {
@@ -462,6 +507,7 @@ static void actuator_task(void *arg)
         if (fan && !fan_was_on) gs->fan_cycles++;
         if (new_mode != mode) gs->mode = new_mode;
         if (fault_shutdown) gs->sensor_alarm = ALARM_ACTIVE;  // banner + web alarm
+        gs->tend_until_sec = (uint32_t)s_tending_until;       // drop/starve alarm gate
         grill_state_unlock();
 
         vTaskDelay(pdMS_TO_TICKS(1000));

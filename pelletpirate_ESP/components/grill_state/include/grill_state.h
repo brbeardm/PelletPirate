@@ -103,6 +103,11 @@ typedef struct {
     uint32_t cook_start_time;       // epoch seconds when cook started (0 = not cooking)
     uint32_t shutdown_start_time;
     uint32_t last_history_time;     // last time temp history was sampled
+    // Lid-open / tending grace: monotonic second until which a deliberate
+    // lid-open is assumed (set by the actuator on a fast temp drop). While
+    // active, the temp-drop and starve alarms stand down and the flame-out
+    // shutdown clock pauses. 0 = not tending.
+    uint32_t tend_until_sec;
 
     // Alarms
     alarm_state_t probe_alarm[NUM_MEAT_PROBES];   // action alarms (Wrap etc.) - RED, one-shot
