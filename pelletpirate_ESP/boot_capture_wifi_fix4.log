@@ -1,0 +1,50 @@
+[0;32mI (139024) fanphase: ZC: 120 Hz | period us min/avg/max 8329/8335/8342 | HIGH width us min/avg/max 349/355/362 | raw 243, chatter 2[0m
+[0;33mW (139604) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (139664) max31865: CS 42: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (139674) max31865: CS 12: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (139824) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (139834) pelletpirate: RTD: grill=66.8F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (140024) fanphase: ZC: 120 Hz | period us min/avg/max 8329/8335/8341 | HIGH width us min/avg/max 348/355/364 | raw 251, chatter 6[0m
+[0;32mI (141024) fanphase: ZC: 120 Hz | period us min/avg/max 8329/8335/8343 | HIGH width us min/avg/max 349/355/364 | raw 247, chatter 5[0m
+[0;33mW (141874) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (141884) max31865: CS 42: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (142024) fanphase: ZC: 119 Hz | period us min/avg/max 8329/8334/8341 | HIGH width us min/avg/max 349/356/363 | raw 248, chatter 3[0m
+[0;33mW (142034) max31865: CS 12: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (142044) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (142194) pelletpirate: RTD: grill=66.9F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (143024) fanphase: ZC: 121 Hz | period us min/avg/max 8330/8334/8340 | HIGH width us min/avg/max 349/357/365 | raw 253, chatter 7[0m
+[0;32mI (144024) fanphase: ZC: 120 Hz | period us min/avg/max 8329/8334/8341 | HIGH width us min/avg/max 348/356/364 | raw 248, chatter 5[0m
+[0;33mW (144204) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (144264) max31865: CS 42: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (144274) max31865: CS 12: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (144424) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (144434) pelletpirate: RTD: grill=67.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (145024) fanphase: ZC: 120 Hz | period us min/avg/max 8328/8334/8341 | HIGH width us min/avg/max 349/423/8327 | raw 245, chatter 2[0m
+[0;32mI (146024) fanphase: ZC: 119 Hz | period us min/avg/max 8314/8334/8354 | HIGH width us min/avg/max 343/355/363 | raw 248, chatter 6[0m
+[0;33mW (146434) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (146494) max31865: CS 42: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (146504) max31865: CS 12: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (146654) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (146664) pelletpirate: RTD: grill=67.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (147024) fanphase: ZC: 121 Hz | period us min/avg/max 8326/8334/8344 | HIGH width us min/avg/max 350/357/363 | raw 252, chatter 7[0m
+[0;32mI (148024) fanphase: ZC: 119 Hz | period us min/avg/max 8325/8334/8344 | HIGH width us min/avg/max 351/357/364 | raw 247, chatter 6[0m
+[0;33mW (148714) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (148724) max31865: CS 42: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (148874) max31865: CS 12: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (148884) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (149024) fanphase: ZC: 119 Hz | period us min/avg/max 8324/8333/8343 | HIGH width us min/avg/max 350/358/371 | raw 250, chatter 7[0m
+[0;32mI (149034) pelletpirate: RTD: grill=66.9F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (150024) fanphase: ZC: 121 Hz | period us min/avg/max 8326/8402/16665 | HIGH width us min/avg/max 346/425/8681 | raw 246, chatter 5[0m
+[0;32mI (151024) fanphase: ZC: 120 Hz | period us min/avg/max 8326/8333/8341 | HIGH width us min/avg/max 350/355/362 | raw 247, chatter 7[0m
+[0;33mW (151034) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (151094) max31865: CS 42: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (151104) max31865: CS 12: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (151254) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (151264) pelletpirate: RTD: grill=66.9F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (152024) fanphase: ZC: 120 Hz | period us min/avg/max 8327/8333/8340 | HIGH width us min/avg/max 349/354/359 | raw 245, chatter 3[0m
+[0;32mI (153024) fanphase: ZC: 120 Hz | period us min/avg/max 8326/8333/8340 | HIGH width us min/avg/max 349/355/362 | raw 250, chatter 7[0m
+[0;33mW (153264) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (153324) max31865: CS 42: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (153334) max31865: CS 12: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (153484) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (153494) pelletpirate: RTD: grill=66.9F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m

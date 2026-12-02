@@ -1,0 +1,163 @@
+[0;32mI (113) esp_image: segment 1: paddr=0008f348 vaddr=3fc9b3[0;33mW (8013) webui: WiFi disconnected, retrying (attempt 2)[0m
+[0;32mI (8033) fanphase: ZC: 120 Hz | period us min/avg/max 8325/8331/8336 | HIGH width us min/avg/max 347/355/362 | raw 241, chatter 0[0m
+[0;33mW (8083) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (8093) max31865: CS 42: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (8243) max31865: CS 12: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (8403) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (8413) pelletpirate: RTD: grill=67.6F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (9033) fanphase: ZC: 120 Hz | period us min/avg/max 8328/8331/8335 | HIGH width us min/avg/max 347/356/371 | raw 245, chatter 4[0m
+[0;32mI (10033) fanphase: ZC: 120 Hz | period us min/avg/max 8326/8331/8336 | HIGH width us min/avg/max 343/355/365 | raw 244, chatter 3[0m
+[0;33mW (10423) webui: WiFi disconnected, retrying (attempt 3)[0m
+[0;33mW (10483) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (10493) max31865: CS 42: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (10643) max31865: CS 12: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (10653) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (10803) pelletpirate: RTD: grill=67.5F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (11033) fanphase: ZC: 120 Hz | period us min/avg/max 8324/8331/8337 | HIGH width us min/avg/max 345/354/365 | raw 245, chatter 1[0m
+[0;32mI (12033) fanphase: ZC: 120 Hz | period us min/avg/max 8323/8330/8339 | HIGH width us min/avg/max 345/354/361 | raw 250, chatter 7[0m
+[0;33mW (12843) webui: WiFi disconnected, retrying (attempt 4)[0m
+[0;33mW (12883) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (12893) max31865: CS 42: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (13033) fanphase: ZC: 120 Hz | period us min/avg/max 8322/8330/8340 | HIGH width us min/avg/max 347/355/363 | raw 244, chatter 1[0m
+[0;33mW (13043) max31865: CS 12: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (13053) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (13203) pelletpirate: RTD: grill=67.5F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (14033) fanphase: ZC: 120 Hz | period us min/avg/max 8321/8331/8339 | HIGH width us min/avg/max 349/422/8328 | raw 243, chatter 0[0m
+[0;32mI (15033) fanphase: ZC: 120 Hz | period us min/avg/max 8323/8331/8340 | HIGH width us min/avg/max 348/422/8334 | raw 247, chatter 4[0m
+[0;33mW (15213) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (15253) webui: WiFi disconnected, retrying (attempt 5)[0m
+[0;33mW (15273) max31865: CS 42: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (15283) max31865: CS 12: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (15433) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (15443) pelletpirate: RTD: grill=67.2F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (16033) fanphase: ZC: 120 Hz | period us min/avg/max 8323/8331/8338 | HIGH width us min/avg/max 346/354/365 | raw 248, chatter 4[0m
+[0;32mI (17033) fanphase: ZC: 120 Hz | period us min/avg/max 8325/8330/8338 | HIGH width us min/avg/max 347/353/360 | raw 247, chatter 6[0m
+[0;33mW (17453) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (17513) max31865: CS 42: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (17523) max31865: CS 12: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (17673) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (17683) pelletpirate: RTD: grill=67.1F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (18033) fanphase: ZC: 120 Hz | period us min/avg/max 8324/8331/8338 | HIGH width us min/avg/max 346/352/359 | raw 247, chatter 3[0m
+[0;32mI (19033) fanphase: ZC: 120 Hz | period us min/avg/max 8326/8331/8337 | HIGH width us min/avg/max 347/354/364 | raw 248, chatter 5[0m
+[0;33mW (19683) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (19743) max31865: CS 42: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (19753) max31865: CS 12: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (19903) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (19913) pelletpirate: RTD: grill=67.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (20033) fanphase: ZC: 120 Hz | period us min/avg/max 8328/8330/8335 | HIGH width us min/avg/max 344/354/374 | raw 247, chatter 4[0m
+[0;32mI (21033) fanphase: ZC: 120 Hz | period us min/avg/max 8325/8330/8336 | HIGH width us min/avg/max 344/419/8328 | raw 247, chatter 3[0m
+[0;33mW (21923) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (21983) max31865: CS 42: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (21993) max31865: CS 12: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (22033) fanphase: ZC: 120 Hz | period us min/avg/max 8325/8331/8338 | HIGH width us min/avg/max 343/353/362 | raw 246, chatter 2[0m
+[0;33mW (22143) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (22153) pelletpirate: RTD: grill=66.7F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (23033) fanphase: ZC: 121 Hz | period us min/avg/max 8324/8331/8339 | HIGH width us min/avg/max 345/354/363 | raw 250, chatter 6[0m
+[0;32mI (24033) fanphase: ZC: 120 Hz | period us min/avg/max 8322/8330/8339 | HIGH width us min/avg/max 347/354/362 | raw 247, chatter 7[0m
+[0;33mW (24163) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (24223) max31865: CS 42: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (24233) max31865: CS 12: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (24383) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (24393) pelletpirate: RTD: grill=66.7F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (25033) fanphase: ZC: 119 Hz | period us min/avg/max 8323/8331/8339 | HIGH width us min/avg/max 350/356/362 | raw 246, chatter 4[0m
+[0;32mI (26033) fanphase: ZC: 121 Hz | period us min/avg/max 8322/8331/8340 | HIGH width us min/avg/max 350/355/361 | raw 247, chatter 3[0m
+[0;33mW (26403) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (26463) max31865: CS 42: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (26473) max31865: CS 12: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (26623) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (26633) pelletpirate: RTD: grill=66.6F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (27033) fanphase: ZC: 120 Hz | period us min/avg/max 8325/8331/8338 | HIGH width us min/avg/max 349/355/361 | raw 248, chatter 4[0m
+[0;32mI (28033) fanphase: ZC: 119 Hz | period us min/avg/max 8326/8331/8338 | HIGH width us min/avg/max 348/354/361 | raw 245, chatter 4[0m
+I (28183) wifi:mode : sta (90:70:69:0d:02:48) + softAP (90:70:69:0d:02:49)
+I (28183) wifi:Total power save buffer number: 8
+I (28193) wifi:Init max length of beacon: 752/752
+I (28193) wifi:Init max length of beacon: 752/752
+I (28203) wifi:Total power save buffer number: 8
+[0;32mI (28203) esp_netif_lwip: DHCP server started on interface WIFI_AP_DEF with IP: 192.168.4.1[0m
+[0;32mI (28213) webui: web server up (internal free 44355, largest block 29696)[0m
+[0;32mI (28213) webui: HTTP server started (REST + WS + OTA + push + programs), 26/28 routes[0m
+[0;32mI (28213) webui: Setup AP up: 'PelletPirate-Setup' -> http://192.168.4.1[0m
+E (28213) wifi:sta is connecting, return error
+[0;32mI (28213) esp_netif_lwip: DHCP server started on interface WIFI_AP_DEF with IP: 192.168.4.1[0m
+[0;33mW (28643) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (28703) max31865: CS 42: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (28713) max31865: CS 12: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (28863) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (28873) pelletpirate: RTD: grill=66.6F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (29033) fanphase: ZC: 121 Hz | period us min/avg/max 8325/8331/8338 | HIGH width us min/avg/max 347/354/362 | raw 248, chatter 5[0m
+W (29183) wifi:Haven't to connect to a suitable AP now!
+[0;32mI (30033) fanphase: ZC: 120 Hz | period us min/avg/max 8320/8331/8342 | HIGH width us min/avg/max 346/355/362 | raw 247, chatter 3[0m
+W (30303) wifi:Haven't to connect to a suitable AP now!
+[0;33mW (30883) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (30943) max31865: CS 42: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (30953) max31865: CS 12: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (31033) fanphase: ZC: 120 Hz | period us min/avg/max 8327/8331/8336 | HIGH width us min/avg/max 349/356/365 | raw 248, chatter 5[0m
+[0;33mW (31103) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (31113) pelletpirate: RTD: grill=66.6F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+W (31423) wifi:Haven't to connect to a suitable AP now!
+[0;32mI (32033) fanphase: ZC: 120 Hz | period us min/avg/max 8327/8331/8337 | HIGH width us min/avg/max 346/356/365 | raw 245, chatter 1[0m
+W (32543) wifi:Haven't to connect to a suitable AP now!
+[0;32mI (33033) fanphase: ZC: 120 Hz | period us min/avg/max 8325/8331/8338 | HIGH width us min/avg/max 344/354/362 | raw 246, chatter 3[0m
+[0;33mW (33123) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (33183) max31865: CS 42: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (33193) max31865: CS 12: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (33343) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (33353) pelletpirate: RTD: grill=66.6F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+W (33613) wifi:Haven't to connect to a suitable AP now!
+[0;32mI (34033) fanphase: ZC: 120 Hz | period us min/avg/max 8323/8331/8340 | HIGH width us min/avg/max 346/354/363 | raw 245, chatter 3[0m
+W (34623) wifi:Haven't to connect to a suitable AP now!
+[0;32mI (35033) fanphase: ZC: 120 Hz | period us min/avg/max 8322/8331/8340 | HIGH width us min/avg/max 346/355/364 | raw 244, chatter 2[0m
+[0;33mW (35363) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (35423) max31865: CS 42: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (35433) max31865: CS 12: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (35583) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (35593) pelletpirate: RTD: grill=66.4F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+W (35743) wifi:Haven't to connect to a suitable AP now!
+[0;32mI (36033) fanphase: ZC: 120 Hz | period us min/avg/max 8323/8331/8339 | HIGH width us min/avg/max 349/357/362 | raw 247, chatter 6[0m
+W (36863) wifi:Haven't to connect to a suitable AP now!
+[0;32mI (37033) fanphase: ZC: 120 Hz | period us min/avg/max 8323/8331/8340 | HIGH width us min/avg/max 349/357/364 | raw 245, chatter 3[0m
+[0;33mW (37663) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (37673) max31865: CS 42: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (37823) max31865: CS 12: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (37833) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+W (37863) wifi:Haven't to connect to a suitable AP now!
+[0;32mI (37983) pelletpirate: RTD: grill=66.4F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (38033) fanphase: ZC: 120 Hz | period us min/avg/max 8323/8331/8341 | HIGH width us min/avg/max 347/354/361 | raw 245, chatter 3[0m
+W (38943) wifi:Haven't to connect to a suitable AP now!
+[0;32mI (39033) fanphase: ZC: 120 Hz | period us min/avg/max 8325/8331/8337 | HIGH width us min/avg/max 345/354/361 | raw 245, chatter 3[0m
+W (39983) wifi:Haven't to connect to a suitable AP now!
+[0;32mI (40033) fanphase: ZC: 120 Hz | period us min/avg/max 8326/8331/8338 | HIGH width us min/avg/max 347/354/361 | raw 250, chatter 8[0m
+[0;33mW (40063) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (40073) max31865: CS 42: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (40223) max31865: CS 12: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (40233) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (40383) pelletpirate: RTD: grill=66.4F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+W (40983) wifi:Haven't to connect to a suitable AP now!
+[0;32mI (41033) fanphase: ZC: 120 Hz | period us min/avg/max 8326/8331/8337 | HIGH width us min/avg/max 349/355/363 | raw 250, chatter 10[0m
+W (41983) wifi:Haven't to connect to a suitable AP now!
+[0;32mI (42033) fanphase: ZC: 120 Hz | period us min/avg/max 8327/8331/8336 | HIGH width us min/avg/max 347/356/365 | raw 250, chatter 4[0m
+[0;33mW (42463) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (42473) max31865: CS 42: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (42623) max31865: CS 12: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (42633) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (42783) pelletpirate: RTD: grill=66.6F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (43033) fanphase: ZC: 120 Hz | period us min/avg/max 8328/8332/8337 | HIGH width us min/avg/max 347/356/365 | raw 245, chatter 4[0m
+W (43053) wifi:Haven't to connect to a suitable AP now!
+[0;32mI (44033) fanphase: ZC: 120 Hz | period us min/avg/max 8323/8332/8340 | HIGH width us min/avg/max 346/354/362 | raw 243, chatter 0[0m
+W (44063) wifi:Haven't to connect to a suitable AP now!
+[0;33mW (44783) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (44863) max31865: CS 42: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (44873) max31865: CS 12: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (45023) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (45033) fanphase: ZC: 120 Hz | period us min/avg/max 8325/8332/8340 | HIGH width us min/avg/max 344/354/361 | raw 245, chatter 3[0m
+[0;32mI (45033) pelletpirate: RTD: grill=66.8F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+W (45183) wifi:Haven't to connect to a suitable AP now!
+[0;32mI (46033) fanphase: ZC: 120 Hz | period us min/avg/max 8324/8332/8342 | HIGH width us min/avg/max 347/355/362 | raw 249, chatter 5[0m
+W (46303) wifi:Haven't to connect to a suitable AP now!
+[0;32mI (47033) fanphase: ZC: 120 Hz | period us min/avg/max 8324/8332/8342 | HIGH width us min/avg/max 350/357/364 | raw 247, chatter 5[0m
+[0;33mW (47043) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (47103) max31865: CS 42: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (47113) max31865: CS 12: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (47263) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (47273) pelletpirate: RTD: grill=66.8F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+W (47423) wifi:Haven't to connect to a suitable AP now!

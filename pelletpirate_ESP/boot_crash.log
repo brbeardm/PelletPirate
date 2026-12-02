@@ -1,0 +1,745 @@
+[0;32mI (128) esp_image: segment 1: paddr=000a489c vaddr=3fc9b3[0;32mI (6073) fanphase: ZC: 120 Hz | period us min/avg/max 8328/8333/8341 | HIGH width us min/avg/max 339/344/350 | raw 244, chatter 4[0m
+[0;33mW (6173) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (6183) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (6193) max31865: CS 12: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (6203) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (6213) pelletpirate: RTD: grill=68.2F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (6453) ui: Splash complete, loading main menu...[0m
+[0;32mI (6533) esp_netif_handlers: sta ip: 192.168.1.193, mask: 255.255.255.0, gw: 192.168.1.254[0m
+[0;32mI (6533) webui: WiFi connected: 192.168.1.193[0m
+[0;32mI (6533) webui: web server up (internal free 41311, largest block 31744)[0m
+
+***ERROR*** A stack overflow in task sys_evt has been detected.
+
+
+Backtrace: 0x40375c76:0x3fce1730 0x4037e185:0x3fce1750 0x4037ee2e:0x3fce1770 0x4037ffcf:0x3fce17f0 0x4037ef60:0x3fce1820 0x4037ef56:0x00000000 |<-CORRUPTED
+
+
+
+
+ELF file SHA256: d1f5dba01
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x8 (SPI_FAST_FLASH_BOOT)
+Saved PC:0x40375bb5
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2810,len:0x1870
+load:0x403c8700,len:0x4
+load:0x403c8704,len:0xc40
+load:0x403cb700,len:0x2f2c
+entry 0x403c8908
+[0;32mI (26) boot: ESP-IDF v5.3.2 2nd stage bootloader[0m
+[0;32mI (26) boot: compile time Oct  1 2026 18:34:11[0m
+[0;32mI (26) boot: Multicore bootloader[0m
+[0;32mI (27) boot: chip revision: v0.2[0m
+[0;32mI (27) boot: efuse block revision: v1.3[0m
+[0;32mI (27) boot.esp32s3: Boot SPI Speed : 80MHz[0m
+[0;32mI (27) boot.esp32s3: SPI Mode       : DIO[0m
+[0;32mI (27) boot.esp32s3: SPI Flash Size : 16MB[0m
+[0;32mI (28) boot: Enabling RNG early entropy source...[0m
+[0;32mI (28) boot: Partition Table:[0m
+[0;32mI (28) boot: ## Label            Usage          Type ST Offset   Length[0m
+[0;32mI (28) boot:  0 nvs              WiFi data        01 02 00009000 00006000[0m
+[0;32mI (29) boot:  1 otadata          OTA data         01 00 0000f000 00002000[0m
+[0;32mI (29) boot:  2 phy_init         RF data          01 01 00011000 00001000[0m
+[0;32mI (29) boot:  3 ota_0            OTA app          00 10 00020000 00300000[0m
+[0;32mI (30) boot:  4 ota_1            OTA app          00 11 00320000 00300000[0m
+[0;32mI (30) boot:  5 storage          Unknown data     01 82 00620000 009e0000[0m
+[0;32mI (31) boot: End of partition table[0m
+[0;32mI (31) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=84874h (542836) map[0m
+[0;32mI (127) esp_image: segment 1: paddr=000a489c vaddr=3fc9b300 size=05380h ( 21376) load[0m
+[0;32mI (132) esp_image: segment 2: paddr=000a9c24 vaddr=40374000 size=063f4h ( 25588) load[0m
+[0;32mI (138) esp_image: segment 3: paddr=000b0020 vaddr=42000020 size=f5f04h (1007364) map[0m
+[0;32mI (316) esp_image: segment 4: paddr=001a5f2c vaddr=4037a3f4 size=10e10h ( 69136) load[0m
+[0;32mI (341) boot: Loaded app from partition at offset 0x20000[0m
+[0;32mI (341) boot: Disabling RNG early entropy source...[0m
+[0;32mI (342) octal_psram: vendor id    : 0x0d (AP)[0m
+[0;32mI (342) octal_psram: dev id       : 0x02 (generation 3)[0m
+[0;32mI (343) octal_psram: density      : 0x03 (64 Mbit)[0m
+[0;32mI (343) octal_psram: good-die     : 0x01 (Pass)[0m
+[0;32mI (343) octal_psram: Latency      : 0x01 (Fixed)[0m
+[0;32mI (344) octal_psram: VCC          : 0x01 (3V)[0m
+[0;32mI (344) octal_psram: SRF          : 0x01 (Fast Refresh)[0m
+[0;32mI (344) octal_psram: BurstType    : 0x01 (Hybrid Wrap)[0m
+[0;32mI (344) octal_psram: BurstLen     : 0x01 (32 Byte)[0m
+[0;32mI (345) octal_psram: Readlatency  : 0x02 (10 cycles@Fixed)[0m
+[0;32mI (345) octal_psram: DriveStrength: 0x00 (1/1)[0m
+[0;32mI (346) MSPI Timing: PSRAM timing tuning index: 5[0m
+[0;32mI (346) esp_psram: Found 8MB PSRAM device[0m
+[0;32mI (346) esp_psram: Speed: 80MHz[0m
+[0;32mI (347) cpu_start: Multicore app[0m
+[0;32mI (770) esp_psram: SPI SRAM memory test OK[0m
+[0;32mI (778) cpu_start: Pro cpu start user code[0m
+[0;32mI (778) cpu_start: cpu freq: 160000000 Hz[0m
+[0;32mI (778) app_init: Application information:[0m
+[0;32mI (779) app_init: Project name:     pelletpirate[0m
+[0;32mI (779) app_init: App version:      2e981b6-dirty[0m
+[0;32mI (779) app_init: Compile time:     Nov 11 2026 10:52:29[0m
+[0;32mI (779) app_init: ELF file SHA256:  d1f5dba01...[0m
+[0;32mI (779) app_init: ESP-IDF:          v5.3.2[0m
+[0;32mI (780) efuse_init: Min chip rev:     v0.0[0m
+[0;32mI (780) efuse_init: Max chip rev:     v0.99 [0m
+[0;32mI (780) efuse_init: Chip rev:         v0.2[0m
+[0;32mI (780) heap_init: Initializing. RAM available for dynamic allocation:[0m
+[0;32mI (780) heap_init: At 3FCB7ED8 len 00031838 (198 KiB): RAM[0m
+[0;32mI (781) heap_init: At 3FCE9710 len 00005724 (21 KiB): RAM[0m
+[0;32mI (781) heap_init: At 3FCF0000 len 00008000 (32 KiB): DRAM[0m
+[0;32mI (781) heap_init: At 600FE100 len 00001EE8 (7 KiB): RTCRAM[0m
+[0;32mI (782) esp_psram: Adding pool of 8192K of PSRAM memory to heap allocator[0m
+[0;32mI (783) spi_flash: detected chip: generic[0m
+[0;32mI (783) spi_flash: flash io: dio[0m
+[0;32mI (783) sleep: Configure to isolate all GPIO pins in sleep state[0m
+[0;32mI (784) sleep: Enable automatic switching of GPIO sleep configuration[0m
+[0;32mI (785) main_task: Started on CPU0[0m
+[0;32mI (795) esp_psram: Reserving pool of 32K of internal memory for DMA/internal allocations[0m
+[0;32mI (795) main_task: Calling app_main()[0m
+[0;32mI (795) gpio: GPIO[17]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[10]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[3]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[9]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[2]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[4]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[48]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[42]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[12]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[21]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[15]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[18]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (1575) hx8357d: HX8357D initialized (320x480)[0m
+[0;32mI (1605) backlight: Backlight ready (off), saved level 70%[0m
+[0;32mI (1605) backlight: Backlight 70%[0m
+[0;32mI (2975) pelletpirate: Boot splash displayed[0m
+[0;32mI (2975) gpio: GPIO[5]| InputEn: 1| OutputEn: 0| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (2975) gpio: GPIO[6]| InputEn: 1| OutputEn: 0| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (2975) gpio: GPIO[7]| InputEn: 1| OutputEn: 0| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (2975) gpio: GPIO[5]| InputEn: 1| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (2975) gpio: GPIO[6]| InputEn: 1| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (2975) gpio: GPIO[6]| InputEn: 1| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (2975) gpio: GPIO[5]| InputEn: 1| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (2975) encoder: Encoder initialized, PCNT quadrature (A=5 B=6 BTN=7), state A=0 B=1 BTN=1[0m
+[0;32mI (2975) grill_state: Settings loaded from NVS, target=220[0m
+[0;32mI (2975) grill_state: Grill state initialized, target=220[0m
+[0;32mI (2985) cooklog: LittleFS mounted: 24 KB used of 10112 KB, interval 30s[0m
+[0;32mI (2995) gpio: GPIO[4]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (3005) max31865: CS 4: MAX31865 initialized (config 0xD0)[0m
+[0;32mI (3005) gpio: GPIO[48]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (3015) max31865: CS 48: MAX31865 initialized (config 0xD0)[0m
+[0;32mI (3015) gpio: GPIO[42]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (3025) max31865: CS 42: MAX31865 initialized (config 0xD0)[0m
+[0;32mI (3025) gpio: GPIO[12]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (3035) max31865: CS 12: MAX31865 initialized (config 0xD0)[0m
+[0;32mI (3035) gpio: GPIO[21]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (3045) max31865: CS 21: MAX31865 initialized (config 0xD0)[0m
+[0;32mI (3045) gpio: GPIO[10]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (3045) gpio: GPIO[3]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;33mW (3045) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (3045) gpio: GPIO[9]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (3045) actuator: Actuator control started (FAN=10 IGNITER=3 AUGER=9, all LOW)[0m
+[0;32mI (3045) gpio: GPIO[10]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (3045) gpio: GPIO[8]| InputEn: 1| OutputEn: 0| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:3 [0m
+[0;32mI (3045) fanphase: FAN level 0.00 (off, fire delay 0 us)[0m
+[0;32mI (3045) fanphase: phase engine up: ZC=IO8 fan=IO10, floor 30%[0m
+[0;32mI (3045) pelletpirate: Starting LVGL...[0m
+[0;32mI (3045) ui: Initializing LVGL...[0m
+[0;33mW (3055) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;32mI (3085) ui: LVGL initialized, splash screen active[0m
+[0;32mI (3085) pp: pp rom version: e7ae62f[0m
+[0;32mI (3085) net80211: net80211 rom version: e7ae62f[0m
+I (3095) wifi:wifi driver task: 3fce46e0, prio:23, stack:6656, core=0
+I (3105) wifi:wifi firmware version: b0fd6006b
+I (3105) wifi:wifi certification version: v7.0
+I (3105) wifi:config NVS flash: enabled
+I (3105) wifi:config nano formating: disabled
+I (3105) wifi:Init data frame dynamic rx buffer num: 32
+I (3105) wifi:Init static rx mgmt buffer num: 5
+I (3105) wifi:Init management short buffer num: 32
+I (3105) wifi:Init static tx buffer num: 16
+I (3105) wifi:Init tx cache buffer num: 32
+I (3105) wifi:Init static tx FG buffer num: 2
+I (3105) wifi:Init static rx buffer size: 1600
+I (3105) wifi:Init static rx buffer num: 10
+I (3105) wifi:Init dynamic rx buffer num: 32
+[0;32mI (3105) wifi_init: rx ba win: 6[0m
+[0;32mI (3105) wifi_init: accept mbox: 6[0m
+[0;32mI (3105) wifi_init: tcpip mbox: 32[0m
+[0;32mI (3105) wifi_init: udp mbox: 6[0m
+[0;32mI (3105) wifi_init: tcp mbox: 6[0m
+[0;32mI (3105) wifi_init: tcp tx win: 5760[0m
+[0;32mI (3105) wifi_init: tcp rx win: 5760[0m
+[0;32mI (3105) wifi_init: tcp mss: 1440[0m
+[0;32mI (3105) wifi_init: WiFi/LWIP prefer SPIRAM[0m
+[0;32mI (3105) wifi_init: WiFi IRAM OP enabled[0m
+[0;32mI (3105) wifi_init: WiFi RX IRAM OP enabled[0m
+W (3115) wifi:Password length matches WPA2 standards, authmode threshold changes from OPEN to WPA2
+[0;32mI (3115) phy_init: phy_version 680,a6008b2,Jun  4 2024,16:41:10[0m
+I (3145) wifi:mode : sta (90:70:69:0d:02:48)
+I (3145) wifi:enable tsf
+[0;32mI (3155) mdns_mem: mDNS task will be created from internal RAM[0m
+[0;32mI (3155) webui: mDNS: pelletpirate.local[0m
+[0;32mI (3155) webui: WiFi station starting, SSID 'Mywifi_ATT'[0m
+[0;32mI (3155) pelletpirate: PelletPirate V2 running.[0m
+[0;32mI (3155) main_task: Returned from app_main()[0m
+I (3265) wifi:new:<10,0>, old:<1,0>, ap:<255,255>, sta:<10,0>, prof:1, snd_ch_cfg:0x0
+I (3265) wifi:state: init -> auth (0xb0)
+I (3275) wifi:state: auth -> assoc (0x0)
+I (3275) wifi:Association refused temporarily time 1953, comeback time 2053 (TUs)
+[0;33mW (3695) max31865: CS 12: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (3705) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (3905) pelletpirate: RTD: grill=68.1F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (4045) fanphase: ZC: 120 Hz | period us min/avg/max 8323/8335/8351 | HIGH width us min/avg/max 326/345/355 | raw 246, chatter 2[0m
+[0;32mI (5045) fanphase: ZC: 120 Hz | period us min/avg/max 8326/8335/8344 | HIGH width us min/avg/max 338/344/350 | raw 245, chatter 3[0m
+I (5375) wifi:state: assoc -> assoc (0x0)
+[0;33mW (5915) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (5925) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (5935) max31865: CS 12: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (5955) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (5965) pelletpirate: RTD: grill=68.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (6045) fanphase: ZC: 119 Hz | period us min/avg/max 8327/8335/8345 | HIGH width us min/avg/max 331/344/350 | raw 244, chatter 2[0m
+I (6385) wifi:state: assoc -> init (0x2700)
+[0;32mI (6395) ui: Splash complete, loading main menu...[0m
+I (6395) wifi:new:<10,0>, old:<10,0>, ap:<255,255>, sta:<10,0>, prof:1, snd_ch_cfg:0x0
+[0;33mW (6395) webui: WiFi disconnected, retrying (attempt 1)[0m
+I (6525) wifi:new:<1,0>, old:<10,0>, ap:<255,255>, sta:<1,0>, prof:1, snd_ch_cfg:0x0
+I (6525) wifi:state: init -> auth (0xb0)
+I (6535) wifi:state: auth -> assoc (0x0)
+I (6545) wifi:state: assoc -> run (0x10)
+I (6565) wifi:connected with Mywifi_ATT, aid = 5, channel 1, BW20, bssid = 6c:cd:d6:e7:38:b5
+I (6575) wifi:security: WPA2-PSK, phy: bgn, rssi: -54
+I (6595) wifi:pm start, type: 1
+
+I (6595) wifi:dp: 1, bi: 102400, li: 3, scale listen interval from 307200 us to 307200 us
+I (6595) wifi:set rx beacon pti, rx_bcn_pti: 0, bcn_timeout: 25000, mt_pti: 0, mt_time: 10000
+I (6605) wifi:<ba-add>idx:0 (ifx:0, 6c:cd:d6:e7:38:b5), tid:0, ssn:0, winSize:64
+I (6655) wifi:dp: 2, bi: 102400, li: 4, scale listen interval from 307200 us to 409600 us
+I (6655) wifi:AP's beacon interval = 102400 us, DTIM period = 2
+[0;32mI (7045) fanphase: ZC: 121 Hz | period us min/avg/max 8290/8335/8379 | HIGH width us min/avg/max 339/345/373 | raw 253, chatter 7[0m
+[0;32mI (7595) esp_netif_handlers: sta ip: 192.168.1.193, mask: 255.255.255.0, gw: 192.168.1.254[0m
+[0;32mI (7595) webui: WiFi connected: 192.168.1.193[0m
+[0;32mI (7595) webui: web server up (internal free 41311, largest block 31744)[0m
+
+***ERROR*** A stack overflow in task sys_evt has been detected.
+
+
+Backtrace: 0x40375c76:0x3fce18b0 0x4037e185:0x3fce18d0 0x4037ee2e:0x3fce18f0 0x4037ffcf:0x3fce1970 0x4037ef60:0x3fce19a0 0x4037ef56:0x00000000 |<-CORRUPTED
+
+
+
+
+ELF file SHA256: d1f5dba01
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x8 (SPI_FAST_FLASH_BOOT)
+Saved PC:0x40375bb5
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2810,len:0x1870
+load:0x403c8700,len:0x4
+load:0x403c8704,len:0xc40
+load:0x403cb700,len:0x2f2c
+entry 0x403c8908
+[0;32mI (26) boot: ESP-IDF v5.3.2 2nd stage bootloader[0m
+[0;32mI (26) boot: compile time Oct  1 2026 18:34:11[0m
+[0;32mI (26) boot: Multicore bootloader[0m
+[0;32mI (27) boot: chip revision: v0.2[0m
+[0;32mI (27) boot: efuse block revision: v1.3[0m
+[0;32mI (27) boot.esp32s3: Boot SPI Speed : 80MHz[0m
+[0;32mI (27) boot.esp32s3: SPI Mode       : DIO[0m
+[0;32mI (27) boot.esp32s3: SPI Flash Size : 16MB[0m
+[0;32mI (28) boot: Enabling RNG early entropy source...[0m
+[0;32mI (28) boot: Partition Table:[0m
+[0;32mI (28) boot: ## Label            Usage          Type ST Offset   Length[0m
+[0;32mI (28) boot:  0 nvs              WiFi data        01 02 00009000 00006000[0m
+[0;32mI (29) boot:  1 otadata          OTA data         01 00 0000f000 00002000[0m
+[0;32mI (29) boot:  2 phy_init         RF data          01 01 00011000 00001000[0m
+[0;32mI (30) boot:  3 ota_0            OTA app          00 10 00020000 00300000[0m
+[0;32mI (30) boot:  4 ota_1            OTA app          00 11 00320000 00300000[0m
+[0;32mI (30) boot:  5 storage          Unknown data     01 82 00620000 009e0000[0m
+[0;32mI (31) boot: End of partition table[0m
+[0;32mI (31) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=84874h (542836) map[0m
+[0;32mI (127) esp_image: segment 1: paddr=000a489c vaddr=3fc9b300 size=05380h ( 21376) load[0m
+[0;32mI (132) esp_image: segment 2: paddr=000a9c24 vaddr=40374000 size=063f4h ( 25588) load[0m
+[0;32mI (138) esp_image: segment 3: paddr=000b0020 vaddr=42000020 size=f5f04h (1007364) map[0m
+[0;32mI (316) esp_image: segment 4: paddr=001a5f2c vaddr=4037a3f4 size=10e10h ( 69136) load[0m
+[0;32mI (341) boot: Loaded app from partition at offset 0x20000[0m
+[0;32mI (341) boot: Disabling RNG early entropy source...[0m
+[0;32mI (342) octal_psram: vendor id    : 0x0d (AP)[0m
+[0;32mI (342) octal_psram: dev id       : 0x02 (generation 3)[0m
+[0;32mI (343) octal_psram: density      : 0x03 (64 Mbit)[0m
+[0;32mI (343) octal_psram: good-die     : 0x01 (Pass)[0m
+[0;32mI (343) octal_psram: Latency      : 0x01 (Fixed)[0m
+[0;32mI (343) octal_psram: VCC          : 0x01 (3V)[0m
+[0;32mI (344) octal_psram: SRF          : 0x01 (Fast Refresh)[0m
+[0;32mI (344) octal_psram: BurstType    : 0x01 (Hybrid Wrap)[0m
+[0;32mI (344) octal_psram: BurstLen     : 0x01 (32 Byte)[0m
+[0;32mI (345) octal_psram: Readlatency  : 0x02 (10 cycles@Fixed)[0m
+[0;32mI (345) octal_psram: DriveStrength: 0x00 (1/1)[0m
+[0;32mI (346) MSPI Timing: PSRAM timing tuning index: 5[0m
+[0;32mI (346) esp_psram: Found 8MB PSRAM device[0m
+[0;32mI (346) esp_psram: Speed: 80MHz[0m
+[0;32mI (347) cpu_start: Multicore app[0m
+[0;32mI (770) esp_psram: SPI SRAM memory test OK[0m
+[0;32mI (778) cpu_start: Pro cpu start user code[0m
+[0;32mI (778) cpu_start: cpu freq: 160000000 Hz[0m
+[0;32mI (778) app_init: Application information:[0m
+[0;32mI (779) app_init: Project name:     pelletpirate[0m
+[0;32mI (779) app_init: App version:      2e981b6-dirty[0m
+[0;32mI (779) app_init: Compile time:     Nov 11 2026 10:52:29[0m
+[0;32mI (779) app_init: ELF file SHA256:  d1f5dba01...[0m
+[0;32mI (779) app_init: ESP-IDF:          v5.3.2[0m
+[0;32mI (780) efuse_init: Min chip rev:     v0.0[0m
+[0;32mI (780) efuse_init: Max chip rev:     v0.99 [0m
+[0;32mI (780) efuse_init: Chip rev:         v0.2[0m
+[0;32mI (780) heap_init: Initializing. RAM available for dynamic allocation:[0m
+[0;32mI (781) heap_init: At 3FCB7ED8 len 00031838 (198 KiB): RAM[0m
+[0;32mI (781) heap_init: At 3FCE9710 len 00005724 (21 KiB): RAM[0m
+[0;32mI (781) heap_init: At 3FCF0000 len 00008000 (32 KiB): DRAM[0m
+[0;32mI (781) heap_init: At 600FE100 len 00001EE8 (7 KiB): RTCRAM[0m
+[0;32mI (782) esp_psram: Adding pool of 8192K of PSRAM memory to heap allocator[0m
+[0;32mI (783) spi_flash: detected chip: generic[0m
+[0;32mI (783) spi_flash: flash io: dio[0m
+[0;32mI (784) sleep: Configure to isolate all GPIO pins in sleep state[0m
+[0;32mI (784) sleep: Enable automatic switching of GPIO sleep configuration[0m
+[0;32mI (785) main_task: Started on CPU0[0m
+[0;32mI (795) esp_psram: Reserving pool of 32K of internal memory for DMA/internal allocations[0m
+[0;32mI (795) main_task: Calling app_main()[0m
+[0;32mI (795) gpio: GPIO[17]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[10]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[3]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[9]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[2]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[4]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[48]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[42]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[12]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[21]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[15]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[18]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (1575) hx8357d: HX8357D initialized (320x480)[0m
+[0;32mI (1605) backlight: Backlight ready (off), saved level 70%[0m
+[0;32mI (1605) backlight: Backlight 70%[0m
+[0;32mI (2975) pelletpirate: Boot splash displayed[0m
+[0;32mI (2975) gpio: GPIO[5]| InputEn: 1| OutputEn: 0| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (2975) gpio: GPIO[6]| InputEn: 1| OutputEn: 0| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (2975) gpio: GPIO[7]| InputEn: 1| OutputEn: 0| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (2975) gpio: GPIO[5]| InputEn: 1| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (2975) gpio: GPIO[6]| InputEn: 1| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (2975) gpio: GPIO[6]| InputEn: 1| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (2975) gpio: GPIO[5]| InputEn: 1| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (2975) encoder: Encoder initialized, PCNT quadrature (A=5 B=6 BTN=7), state A=0 B=1 BTN=1[0m
+[0;32mI (2975) grill_state: Settings loaded from NVS, target=220[0m
+[0;32mI (2975) grill_state: Grill state initialized, target=220[0m
+[0;32mI (2985) cooklog: LittleFS mounted: 24 KB used of 10112 KB, interval 30s[0m
+[0;32mI (2995) gpio: GPIO[4]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (3005) max31865: CS 4: MAX31865 initialized (config 0xD0)[0m
+[0;32mI (3005) gpio: GPIO[48]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (3015) max31865: CS 48: MAX31865 initialized (config 0xD0)[0m
+[0;32mI (3015) gpio: GPIO[42]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (3025) max31865: CS 42: MAX31865 initialized (config 0xD0)[0m
+[0;32mI (3025) gpio: GPIO[12]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (3035) max31865: CS 12: MAX31865 initialized (config 0xD0)[0m
+[0;32mI (3035) gpio: GPIO[21]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (3045) max31865: CS 21: MAX31865 initialized (config 0xD0)[0m
+[0;32mI (3045) gpio: GPIO[10]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;33mW (3045) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (3045) gpio: GPIO[3]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (3045) gpio: GPIO[9]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (3045) actuator: Actuator control started (FAN=10 IGNITER=3 AUGER=9, all LOW)[0m
+[0;32mI (3045) gpio: GPIO[10]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (3045) gpio: GPIO[8]| InputEn: 1| OutputEn: 0| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:3 [0m
+[0;32mI (3045) fanphase: FAN level 0.00 (off, fire delay 0 us)[0m
+[0;32mI (3045) fanphase: phase engine up: ZC=IO8 fan=IO10, floor 30%[0m
+[0;32mI (3045) pelletpirate: Starting LVGL...[0m
+[0;32mI (3045) ui: Initializing LVGL...[0m
+[0;33mW (3055) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;32mI (3085) ui: LVGL initialized, splash screen active[0m
+[0;32mI (3085) pp: pp rom version: e7ae62f[0m
+[0;32mI (3085) net80211: net80211 rom version: e7ae62f[0m
+I (3095) wifi:wifi driver task: 3fce46e0, prio:23, stack:6656, core=0
+I (3105) wifi:wifi firmware version: b0fd6006b
+I (3105) wifi:wifi certification version: v7.0
+I (3105) wifi:config NVS flash: enabled
+I (3105) wifi:config nano formating: disabled
+I (3105) wifi:Init data frame dynamic rx buffer num: 32
+I (3105) wifi:Init static rx mgmt buffer num: 5
+I (3105) wifi:Init management short buffer num: 32
+I (3105) wifi:Init static tx buffer num: 16
+I (3105) wifi:Init tx cache buffer num: 32
+I (3105) wifi:Init static tx FG buffer num: 2
+I (3105) wifi:Init static rx buffer size: 1600
+I (3105) wifi:Init static rx buffer num: 10
+I (3105) wifi:Init dynamic rx buffer num: 32
+[0;32mI (3105) wifi_init: rx ba win: 6[0m
+[0;32mI (3105) wifi_init: accept mbox: 6[0m
+[0;32mI (3105) wifi_init: tcpip mbox: 32[0m
+[0;32mI (3105) wifi_init: udp mbox: 6[0m
+[0;32mI (3105) wifi_init: tcp mbox: 6[0m
+[0;32mI (3105) wifi_init: tcp tx win: 5760[0m
+[0;32mI (3105) wifi_init: tcp rx win: 5760[0m
+[0;32mI (3105) wifi_init: tcp mss: 1440[0m
+[0;32mI (3105) wifi_init: WiFi/LWIP prefer SPIRAM[0m
+[0;32mI (3105) wifi_init: WiFi IRAM OP enabled[0m
+[0;32mI (3105) wifi_init: WiFi RX IRAM OP enabled[0m
+W (3115) wifi:Password length matches WPA2 standards, authmode threshold changes from OPEN to WPA2
+[0;32mI (3115) phy_init: phy_version 680,a6008b2,Jun  4 2024,16:41:10[0m
+I (3145) wifi:mode : sta (90:70:69:0d:02:48)
+I (3145) wifi:enable tsf
+[0;32mI (3155) mdns_mem: mDNS task will be created from internal RAM[0m
+[0;32mI (3155) webui: mDNS: pelletpirate.local[0m
+[0;32mI (3155) webui: WiFi station starting, SSID 'Mywifi_ATT'[0m
+[0;32mI (3155) pelletpirate: PelletPirate V2 running.[0m
+[0;32mI (3155) main_task: Returned from app_main()[0m
+I (3155) wifi:new:<1,0>, old:<1,0>, ap:<255,255>, sta:<1,0>, prof:1, snd_ch_cfg:0x0
+I (3155) wifi:state: init -> auth (0xb0)
+I (3165) wifi:state: auth -> assoc (0x0)
+I (3165) wifi:Association refused temporarily time 981, comeback time 1081 (TUs)
+[0;33mW (3695) max31865: CS 12: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (3705) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (3905) pelletpirate: RTD: grill=67.9F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (4045) fanphase: ZC: 120 Hz | period us min/avg/max 8328/8334/8341 | HIGH width us min/avg/max 337/345/353 | raw 245, chatter 2[0m
+I (4275) wifi:state: assoc -> assoc (0x0)
+E (4285) wifi:Association refused too many times, max allowed 1
+I (4285) wifi:state: assoc -> init (0xd010)
+I (4295) wifi:new:<1,0>, old:<1,0>, ap:<255,255>, sta:<1,0>, prof:1, snd_ch_cfg:0x0
+[0;33mW (4295) webui: WiFi disconnected, retrying (attempt 1)[0m
+[0;32mI (5045) fanphase: ZC: 120 Hz | period us min/avg/max 8327/8334/8341 | HIGH width us min/avg/max 337/345/351 | raw 243, chatter 2[0m
+I (5385) wifi:new:<10,0>, old:<1,0>, ap:<255,255>, sta:<10,0>, prof:1, snd_ch_cfg:0x0
+I (5385) wifi:state: init -> auth (0xb0)
+I (5405) wifi:state: auth -> assoc (0x0)
+I (5405) wifi:state: assoc -> run (0x10)
+I (5475) wifi:connected with Mywifi_ATT, aid = 13, channel 10, BW20, bssid = 58:07:f8:f3:6d:84
+I (5475) wifi:security: WPA2-PSK, phy: bgn, rssi: -69
+I (5495) wifi:pm start, type: 1
+
+I (5495) wifi:dp: 1, bi: 102400, li: 3, scale listen interval from 307200 us to 307200 us
+I (5495) wifi:set rx beacon pti, rx_bcn_pti: 0, bcn_timeout: 25000, mt_pti: 0, mt_time: 10000
+I (5495) wifi:AP's beacon interval = 102400 us, DTIM period = 3
+I (5505) wifi:<ba-add>idx:0 (ifx:0, 58:07:f8:f3:6d:84), tid:0, ssn:1, winSize:64
+[0;33mW (5915) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (5925) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (5935) max31865: CS 12: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (5955) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (5965) pelletpirate: RTD: grill=68.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (6045) fanphase: ZC: 120 Hz | period us min/avg/max 8327/8334/8341 | HIGH width us min/avg/max 337/345/352 | raw 251, chatter 8[0m
+[0;32mI (6395) ui: Splash complete, loading main menu...[0m
+[0;32mI (6495) esp_netif_handlers: sta ip: 192.168.1.193, mask: 255.255.255.0, gw: 192.168.1.254[0m
+[0;32mI (6495) webui: WiFi connected: 192.168.1.193[0m
+[0;32mI (6495) webui: web server up (internal free 41311, largest block 31744)[0m
+
+***ERROR*** A stack overflow in task sys_evt has been detected.
+
+
+Backtrace: 0x40375c76:0x3fce1540 0x4037e185:0x3fce1560 0x4037ee2e:0x3fce1580 0x4037ffcf:0x3fce1600 0x4037ef60:0x3fce1630 0x4037ef56:0x00000054 |<-CORRUPTED
+
+
+
+
+ELF file SHA256: d1f5dba01
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x8 (SPI_FAST_FLASH_BOOT)
+Saved PC:0x40375bb5
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2810,len:0x1870
+load:0x403c8700,len:0x4
+load:0x403c8704,len:0xc40
+load:0x403cb700,len:0x2f2c
+entry 0x403c8908
+[0;32mI (26) boot: ESP-IDF v5.3.2 2nd stage bootloader[0m
+[0;32mI (26) boot: compile time Oct  1 2026 18:34:11[0m
+[0;32mI (26) boot: Multicore bootloader[0m
+[0;32mI (27) boot: chip revision: v0.2[0m
+[0;32mI (27) boot: efuse block revision: v1.3[0m
+[0;32mI (27) boot.esp32s3: Boot SPI Speed : 80MHz[0m
+[0;32mI (27) boot.esp32s3: SPI Mode       : DIO[0m
+[0;32mI (27) boot.esp32s3: SPI Flash Size : 16MB[0m
+[0;32mI (28) boot: Enabling RNG early entropy source...[0m
+[0;32mI (28) boot: Partition Table:[0m
+[0;32mI (28) boot: ## Label            Usage          Type ST Offset   Length[0m
+[0;32mI (28) boot:  0 nvs              WiFi data        01 02 00009000 00006000[0m
+[0;32mI (29) boot:  1 otadata          OTA data         01 00 0000f000 00002000[0m
+[0;32mI (29) boot:  2 phy_init         RF data          01 01 00011000 00001000[0m
+[0;32mI (30) boot:  3 ota_0            OTA app          00 10 00020000 00300000[0m
+[0;32mI (30) boot:  4 ota_1            OTA app          00 11 00320000 00300000[0m
+[0;32mI (30) boot:  5 storage          Unknown data     01 82 00620000 009e0000[0m
+[0;32mI (31) boot: End of partition table[0m
+[0;32mI (31) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=84874h (542836) map[0m
+[0;32mI (127) esp_image: segment 1: paddr=000a489c vaddr=3fc9b300 size=05380h ( 21376) load[0m
+[0;32mI (132) esp_image: segment 2: paddr=000a9c24 vaddr=40374000 size=063f4h ( 25588) load[0m
+[0;32mI (138) esp_image: segment 3: paddr=000b0020 vaddr=42000020 size=f5f04h (1007364) map[0m
+[0;32mI (316) esp_image: segment 4: paddr=001a5f2c vaddr=4037a3f4 size=10e10h ( 69136) load[0m
+[0;32mI (341) boot: Loaded app from partition at offset 0x20000[0m
+[0;32mI (341) boot: Disabling RNG early entropy source...[0m
+[0;32mI (342) octal_psram: vendor id    : 0x0d (AP)[0m
+[0;32mI (342) octal_psram: dev id       : 0x02 (generation 3)[0m
+[0;32mI (343) octal_psram: density      : 0x03 (64 Mbit)[0m
+[0;32mI (343) octal_psram: good-die     : 0x01 (Pass)[0m
+[0;32mI (343) octal_psram: Latency      : 0x01 (Fixed)[0m
+[0;32mI (344) octal_psram: VCC          : 0x01 (3V)[0m
+[0;32mI (344) octal_psram: SRF          : 0x01 (Fast Refresh)[0m
+[0;32mI (344) octal_psram: BurstType    : 0x01 (Hybrid Wrap)[0m
+[0;32mI (344) octal_psram: BurstLen     : 0x01 (32 Byte)[0m
+[0;32mI (345) octal_psram: Readlatency  : 0x02 (10 cycles@Fixed)[0m
+[0;32mI (345) octal_psram: DriveStrength: 0x00 (1/1)[0m
+[0;32mI (346) MSPI Timing: PSRAM timing tuning index: 5[0m
+[0;32mI (346) esp_psram: Found 8MB PSRAM device[0m
+[0;32mI (346) esp_psram: Speed: 80MHz[0m
+[0;32mI (347) cpu_start: Multicore app[0m
+[0;32mI (770) esp_psram: SPI SRAM memory test OK[0m
+[0;32mI (778) cpu_start: Pro cpu start user code[0m
+[0;32mI (778) cpu_start: cpu freq: 160000000 Hz[0m
+[0;32mI (778) app_init: Application information:[0m
+[0;32mI (779) app_init: Project name:     pelletpirate[0m
+[0;32mI (779) app_init: App version:      2e981b6-dirty[0m
+[0;32mI (779) app_init: Compile time:     Nov 11 2026 10:52:29[0m
+[0;32mI (779) app_init: ELF file SHA256:  d1f5dba01...[0m
+[0;32mI (779) app_init: ESP-IDF:          v5.3.2[0m
+[0;32mI (780) efuse_init: Min chip rev:     v0.0[0m
+[0;32mI (780) efuse_init: Max chip rev:     v0.99 [0m
+[0;32mI (780) efuse_init: Chip rev:         v0.2[0m
+[0;32mI (780) heap_init: Initializing. RAM available for dynamic allocation:[0m
+[0;32mI (781) heap_init: At 3FCB7ED8 len 00031838 (198 KiB): RAM[0m
+[0;32mI (781) heap_init: At 3FCE9710 len 00005724 (21 KiB): RAM[0m
+[0;32mI (781) heap_init: At 3FCF0000 len 00008000 (32 KiB): DRAM[0m
+[0;32mI (781) heap_init: At 600FE100 len 00001EE8 (7 KiB): RTCRAM[0m
+[0;32mI (782) esp_psram: Adding pool of 8192K of PSRAM memory to heap allocator[0m
+[0;32mI (783) spi_flash: detected chip: generic[0m
+[0;32mI (783) spi_flash: flash io: dio[0m
+[0;32mI (784) sleep: Configure to isolate all GPIO pins in sleep state[0m
+[0;32mI (784) sleep: Enable automatic switching of GPIO sleep configuration[0m
+[0;32mI (785) main_task: Started on CPU0[0m
+[0;32mI (795) esp_psram: Reserving pool of 32K of internal memory for DMA/internal allocations[0m
+[0;32mI (795) main_task: Calling app_main()[0m
+[0;32mI (795) gpio: GPIO[17]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[10]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[3]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[9]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[2]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[4]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[48]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[42]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[12]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[21]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[15]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[18]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (1575) hx8357d: HX8357D initialized (320x480)[0m
+[0;32mI (1605) backlight: Backlight ready (off), saved level 70%[0m
+[0;32mI (1605) backlight: Backlight 70%[0m
+[0;32mI (2975) pelletpirate: Boot splash displayed[0m
+[0;32mI (2975) gpio: GPIO[5]| InputEn: 1| OutputEn: 0| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (2975) gpio: GPIO[6]| InputEn: 1| OutputEn: 0| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (2975) gpio: GPIO[7]| InputEn: 1| OutputEn: 0| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (2975) gpio: GPIO[5]| InputEn: 1| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (2975) gpio: GPIO[6]| InputEn: 1| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (2975) gpio: GPIO[6]| InputEn: 1| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (2975) gpio: GPIO[5]| InputEn: 1| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (2975) encoder: Encoder initialized, PCNT quadrature (A=5 B=6 BTN=7), state A=0 B=1 BTN=1[0m
+[0;32mI (2975) grill_state: Settings loaded from NVS, target=220[0m
+[0;32mI (2975) grill_state: Grill state initialized, target=220[0m
+[0;32mI (2985) cooklog: LittleFS mounted: 24 KB used of 10112 KB, interval 30s[0m
+[0;32mI (2995) gpio: GPIO[4]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (3005) max31865: CS 4: MAX31865 initialized (config 0xD0)[0m
+[0;32mI (3005) gpio: GPIO[48]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (3015) max31865: CS 48: MAX31865 initialized (config 0xD0)[0m
+[0;32mI (3015) gpio: GPIO[42]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (3025) max31865: CS 42: MAX31865 initialized (config 0xD0)[0m
+[0;32mI (3025) gpio: GPIO[12]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (3035) max31865: CS 12: MAX31865 initialized (config 0xD0)[0m
+[0;32mI (3035) gpio: GPIO[21]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (3045) max31865: CS 21: MAX31865 initialized (config 0xD0)[0m
+[0;32mI (3045) gpio: GPIO[10]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (3045) gpio: GPIO[3]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;33mW (3045) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (3045) gpio: GPIO[9]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (3045) actuator: Actuator control started (FAN=10 IGNITER=3 AUGER=9, all LOW)[0m
+[0;32mI (3045) gpio: GPIO[10]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (3045) gpio: GPIO[8]| InputEn: 1| OutputEn: 0| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:3 [0m
+[0;32mI (3045) fanphase: FAN level 0.00 (off, fire delay 0 us)[0m
+[0;32mI (3045) fanphase: phase engine up: ZC=IO8 fan=IO10, floor 30%[0m
+[0;32mI (3045) pelletpirate: Starting LVGL...[0m
+[0;32mI (3045) ui: Initializing LVGL...[0m
+[0;33mW (3055) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;32mI (3085) ui: LVGL initialized, splash screen active[0m
+[0;32mI (3085) pp: pp rom version: e7ae62f[0m
+[0;32mI (3085) net80211: net80211 rom version: e7ae62f[0m
+I (3095) wifi:wifi driver task: 3fce46e0, prio:23, stack:6656, core=0
+I (3105) wifi:wifi firmware version: b0fd6006b
+I (3105) wifi:wifi certification version: v7.0
+I (3105) wifi:config NVS flash: enabled
+I (3105) wifi:config nano formating: disabled
+I (3105) wifi:Init data frame dynamic rx buffer num: 32
+I (3105) wifi:Init static rx mgmt buffer num: 5
+I (3105) wifi:Init management short buffer num: 32
+I (3105) wifi:Init static tx buffer num: 16
+I (3105) wifi:Init tx cache buffer num: 32
+I (3105) wifi:Init static tx FG buffer num: 2
+I (3105) wifi:Init static rx buffer size: 1600
+I (3105) wifi:Init static rx buffer num: 10
+I (3105) wifi:Init dynamic rx buffer num: 32
+[0;32mI (3105) wifi_init: rx ba win: 6[0m
+[0;32mI (3105) wifi_init: accept mbox: 6[0m
+[0;32mI (3105) wifi_init: tcpip mbox: 32[0m
+[0;32mI (3105) wifi_init: udp mbox: 6[0m
+[0;32mI (3105) wifi_init: tcp mbox: 6[0m
+[0;32mI (3105) wifi_init: tcp tx win: 5760[0m
+[0;32mI (3105) wifi_init: tcp rx win: 5760[0m
+[0;32mI (3105) wifi_init: tcp mss: 1440[0m
+[0;32mI (3105) wifi_init: WiFi/LWIP prefer SPIRAM[0m
+[0;32mI (3105) wifi_init: WiFi IRAM OP enabled[0m
+[0;32mI (3105) wifi_init: WiFi RX IRAM OP enabled[0m
+W (3115) wifi:Password length matches WPA2 standards, authmode threshold changes from OPEN to WPA2
+[0;32mI (3115) phy_init: phy_version 680,a6008b2,Jun  4 2024,16:41:10[0m
+I (3145) wifi:mode : sta (90:70:69:0d:02:48)
+I (3145) wifi:enable tsf
+[0;32mI (3155) mdns_mem: mDNS task will be created from internal RAM[0m
+[0;32mI (3155) webui: mDNS: pelletpirate.local[0m
+I (3155) wifi:new:<10,0>, old:<1,0>, ap:<255,255>, sta:<10,0>, prof:1, snd_ch_cfg:0x0
+I (3155) wifi:state: init -> auth (0xb0)
+[0;32mI (3155) webui: WiFi station starting, SSID 'Mywifi_ATT'[0m
+[0;32mI (3155) pelletpirate: PelletPirate V2 running.[0m
+[0;32mI (3165) main_task: Returned from app_main()[0m
+I (3165) wifi:state: auth -> assoc (0x0)
+I (3165) wifi:Association refused temporarily time 1953, comeback time 2053 (TUs)
+[0;33mW (3695) max31865: CS 12: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (3705) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (3905) pelletpirate: RTD: grill=67.9F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (4045) fanphase: ZC: 120 Hz | period us min/avg/max 8322/8332/8347 | HIGH width us min/avg/max 335/411/8328 | raw 245, chatter 2[0m
+[0;32mI (5045) fanphase: ZC: 120 Hz | period us min/avg/max 8326/8332/8339 | HIGH width us min/avg/max 335/344/351 | raw 243, chatter 3[0m
+I (5265) wifi:state: assoc -> assoc (0x0)
+[0;33mW (5905) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (5915) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (5925) max31865: CS 12: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (5945) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (5955) pelletpirate: RTD: grill=67.9F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (6045) fanphase: ZC: 120 Hz | period us min/avg/max 8326/8332/8339 | HIGH width us min/avg/max 338/344/350 | raw 245, chatter 3[0m
+I (6265) wifi:state: assoc -> init (0x2700)
+I (6275) wifi:new:<10,0>, old:<10,0>, ap:<255,255>, sta:<10,0>, prof:1, snd_ch_cfg:0x0
+[0;33mW (6275) webui: WiFi disconnected, retrying (attempt 1)[0m
+I (6405) wifi:new:<1,0>, old:<10,0>, ap:<255,255>, sta:<1,0>, prof:1, snd_ch_cfg:0x0
+I (6405) wifi:state: init -> auth (0xb0)
+I (6415) wifi:state: auth -> assoc (0x0)
+I (6415) wifi:state: assoc -> run (0x10)
+[0;32mI (6425) ui: Splash complete, loading main menu...[0m
+I (6445) wifi:connected with Mywifi_ATT, aid = 5, channel 1, BW20, bssid = 6c:cd:d6:e7:38:b5
+I (6445) wifi:security: WPA2-PSK, phy: bgn, rssi: -56
+I (6495) wifi:pm start, type: 1
+
+I (6495) wifi:dp: 1, bi: 102400, li: 3, scale listen interval from 307200 us to 307200 us
+I (6505) wifi:set rx beacon pti, rx_bcn_pti: 0, bcn_timeout: 25000, mt_pti: 0, mt_time: 10000
+I (6505) wifi:dp: 2, bi: 102400, li: 4, scale listen interval from 307200 us to 409600 us
+I (6505) wifi:AP's beacon interval = 102400 us, DTIM period = 2
+I (6515) wifi:<ba-add>idx:0 (ifx:0, 6c:cd:d6:e7:38:b5), tid:0, ssn:0, winSize:64
+[0;32mI (7045) fanphase: ZC: 118 Hz | period us min/avg/max 8284/8473/24992 | HIGH width us min/avg/max 290/508/19775 | raw 244, chatter 2[0m
+[0;32mI (7505) esp_netif_handlers: sta ip: 192.168.1.193, mask: 255.255.255.0, gw: 192.168.1.254[0m
+[0;32mI (7505) webui: WiFi connected: 192.168.1.193[0m
+[0;32mI (7505) webui: web server up (internal free 41303, largest block 31744)[0m
+
+***ERROR*** A stack overflow in task sys_evt has been detected.
+
+
+Backtrace: 0x40375c76:0x3fce1870 0x4037e185:0x3fce1890 0x4037ee2e:0x3fce18b0 0x4037ffcf:0x3fce1930 0x4037ef60:0x3fce1960 0x4037ef56:0x3fce1980 0x40376667:0x3c1070e7 |<-CORRUPTED
+
+
+
+
+ELF file SHA256: d1f5dba01
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x8 (SPI_FAST_FLASH_BOOT)
+Saved PC:0x40375bb5
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2810,len:0x1870
+load:0x403c8700,len:0x4
+load:0x403c8704,len:0xc40
+load:0x403cb700,len:0x2f2c
+entry 0x403c8908
+[0;32mI (26) boot: ESP-IDF v5.3.2 2nd stage bootloader[0m
+[0;32mI (26) boot: compile time Oct  1 2026 18:34:11[0m
+[0;32mI (26) boot: Multicore bootloader[0m
+[0;32mI (27) boot: chip revision: v0.2[0m
+[0;32mI (27) boot: efuse block revision: v1.3[0m
+[0;32mI (27) boot.esp32s3: Boot SPI Speed : 80MHz[0m
+[0;32mI (27) boot.esp32s3: SPI Mode       : DIO[0m
+[0;32mI (27) boot.esp32s3: SPI Flash Size : 16MB[0m
+[0;32mI (28) boot: Enabling RNG early entropy source...[0m
+[0;32mI (28) boot: Partition Table:[0m
+[0;32mI (28) boot: ## Label            Usage          Type ST Offset   Length[0m
+[0;32mI (28) boot:  0 nvs              WiFi data        01 02 00009000 00006000[0m
+[0;32mI (29) boot:  1 otadata          OTA data         01 00 0000f000 00002000[0m
+[0;32mI (29) boot:  2 phy_init         RF data          01 01 00011000 00001000[0m
+[0;32mI (30) boot:  3 ota_0            OTA app          00 10 00020000 00300000[0m
+[0;32mI (30) boot:  4 ota_1            OTA app          00 11 00320000 00300000[0m
+[0;32mI (30) boot:  5 storage          Unknown data     01 82 00620000 009e0000[0m
+[0;32mI (31) boot: End of partition table[0m
+[0;32mI (31) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=84874h (542836) map[0m
+[0;32mI (127) esp_image: segment 1: paddr=000a489c vaddr=3fc9b300 size=05380h ( 21376) load[0m
+[0;32mI (132) esp_image: segment 2: paddr=000a9c24 vaddr=40374000 size=063f4h ( 25588) load[0m
+[0;32mI (138) esp_image: segment 3: paddr=000b0020 vaddr=42000020 size=f5f04h (1007364) map[0m
+[0;32mI (316) esp_image: segment 4: paddr=001a5f2c vaddr=4037a3f4 size=10e10h ( 69136) load[0m
+[0;32mI (341) boot: Loaded app from partition at offset 0x20000[0m
+[0;32mI (341) boot: Disabling RNG early entropy source...[0m
+[0;32mI (342) octal_psram: vendor id    : 0x0d (AP)[0m
+[0;32mI (342) octal_psram: dev id       : 0x02 (generation 3)[0m
+[0;32mI (343) octal_psram: density      : 0x03 (64 Mbit)[0m
+[0;32mI (343) octal_psram: good-die     : 0x01 (Pass)[0m
+[0;32mI (343) octal_psram: Latency      : 0x01 (Fixed)[0m
+[0;32mI (343) octal_psram: VCC          : 0x01 (3V)[0m
+[0;32mI (344) octal_psram: SRF          : 0x01 (Fast Refresh)[0m
+[0;32mI (344) octal_psram: BurstType    : 0x01 (Hybrid Wrap)[0m
+[0;32mI (344) octal_psram: BurstLen     : 0x01 (32 Byte)[0m
+[0;32mI (345) octal_psram: Readlatency  : 0x02 (10 cycles@Fixed)[0m
+[0;32mI (345) octal_psram: DriveStrength: 0x00 (1/1)[0m
+[0;32mI (346) MSPI Timing: PSRAM timing tuning index: 5[0m
+[0;32mI (346) esp_psram: Found 8MB PSRAM device[0m
+[0;32mI (346) esp_psram: Speed: 80MHz[0m
+[0;32mI (346) cpu_start: Multicore app[0m
+[0;32mI (769) esp_psram: SPI SRAM memory test OK[0m
+[0;32mI (778) cpu_start: Pro cpu start user code[0m
+[0;32mI (778) cpu_start: cpu freq: 160000000 Hz[0m
+[0;32mI (778) app_init: Application information:[0m
+[0;32mI (779) app_init: Project name:     pelletpirate[0m
+[0;32mI (779) app_init: App version:      2e981b6-dirty[0m
+[0;32mI (779) app_init: Compile time:     Nov 11 2026 10:52:29[0m
+[0;32mI (779) app_init: ELF file SHA256:  d1f5dba01...[0m
+[0;32mI (779) app_init: ESP-IDF:          v5.3.2[0m
+[0;32mI (779) efuse_init: Min chip rev:     v0.0[0m
+[0;32mI (780) efuse_init: Max chip rev:     v0.99 [0m
+[0;32mI (780) efuse_init: Chip rev:         v0.2[0m
+[0;32mI (780) heap_init: Initializing. RAM available for dynamic allocation:[0m
+[0;32mI (780) heap_init: At 3FCB7ED8 len 00031838 (198 KiB): RAM[0m
+[0;32mI (781) heap_init: At 3FCE9710 len 00005724 (21 KiB): RAM[0m
+[0;32mI (781) heap_init: At 3FCF0000 len 00008000 (32 KiB): DRAM[0m
+[0;32mI (781) heap_init: At 600FE100 len 00001EE8 (7 KiB): RTCRAM[0m
+[0;32mI (782) esp_psram: Adding pool of 8192K of PSRAM memory to heap allocator[0m
+[0;32mI (783) spi_flash: detected chip: generic[0m
+[0;32mI (783) spi_flash: flash io: dio[0m
+[0;32mI (784) sleep: Configure to isolate all GPIO pins in sleep state[0m
+[0;32mI (784) sleep: Enable automatic switching of GPIO sleep configuration[0m
+[0;32mI (785) main_task: Started on CPU0[0m
+[0;32mI (795) esp_psram: Reserving pool of 32K of internal memory for DMA/internal allocations[0m
+[0;32mI (795) main_task: Calling app_main()[0m
+[0;32mI (795) gpio: GPIO[17]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[10]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[3]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[9]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[2]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[4]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[48]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[42]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[12]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[21]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[15]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (795) gpio: GPIO[18]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (1575) hx8357d: HX8357D initialized (320x480)[0m
+[0;32mI (1605) backlight: Backlight ready (off), saved level 70%[0m
+[0;32mI (1605) backlight: Backlight 70%[0m
