@@ -53,6 +53,17 @@ select{background:#111;color:#eee;border:2px solid #555;border-radius:8px;font-s
 .mbox{background:#111;border:2px solid #FF6B35;border-radius:12px;max-width:300px;margin:34vh auto 0;padding:22px 18px}
 .mbox .mtxt{font-size:1.05rem;line-height:1.45}
 .mbox .msub{color:#888;font-size:.85rem;margin-top:6px}
+/* --- Tab navigation (frequency-ordered IA; hash-routed, no framework) --- */
+nav{position:sticky;top:0;z-index:40;background:#000;border-bottom:1px solid #222;display:flex;justify-content:flex-start;gap:2px;padding:6px 4px;margin:0 -14px 12px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+nav a{color:#888;text-decoration:none;font-size:.82rem;letter-spacing:1px;padding:9px 12px;border-radius:8px;white-space:nowrap}
+nav a.on{color:#FF6B35;font-weight:700;background:#1a1208}
+@media(min-width:600px){nav{justify-content:center}}
+.tab{display:none}
+.tab.on{display:block}
+.wrap{max-width:1100px;margin:0 auto}
+/* Wide screens: probe cards flow to fill the viewport instead of a fixed
+   2-col 520px column (phones keep the original look) */
+@media(min-width:700px){.probes{max-width:none;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}}
 </style>
 </head>
 <body>
@@ -62,6 +73,15 @@ select{background:#111;color:#eee;border:2px solid #555;border-radius:8px;font-s
 <div class="alarm" id="alarm" onclick="ackAlarm()">
   <span id="altxt"></span><br><span class="hint">tap to silence</span>
 </div>
+<nav>
+  <a id="nv-cook" href="#cook">COOK</a>
+  <a id="nv-probes" href="#probes">PROBES</a>
+  <a id="nv-graphs" href="#graphs">GRAPHS</a>
+  <a id="nv-programs" href="#programs">PROGRAMS</a>
+  <a id="nv-logs" href="#logs">LOGS</a>
+  <a id="nv-settings" href="#settings">SETTINGS</a>
+</nav>
+<section class="tab" id="tab-cook"><div class="wrap">
 <div class="lbl">CURRENT</div>
 <div class="cur" id="gt">--</div>
 <div class="lbl">TARGET</div>
@@ -82,10 +102,22 @@ select{background:#111;color:#eee;border:2px solid #555;border-radius:8px;font-s
 <div class="modes" id="modes"></div>
 <div class="lbl">PROBES &middot; tap a probe to set up</div>
 <div class="probes" id="probes"></div>
-<div class="lbl" style="margin-top:18px">GRAPH &middot; last hour</div>
-<canvas id="gcv" width="660" height="300" style="width:100%;max-width:520px;margin-top:6px"></canvas>
+</div></section>
+
+<section class="tab" id="tab-probes"><div class="wrap">
+<div class="lbl">PROBE SETUP</div>
+<div id="pconf" style="margin-top:8px"></div>
+<div style="color:#555;font-size:.75rem;margin-top:16px;line-height:1.6">Wireless probe pairing (W1&ndash;W4, Combustion Inc)<br>arrives with the next firmware update</div>
+</div></section>
+
+<section class="tab" id="tab-graphs"><div class="wrap">
+<div class="lbl" style="margin-top:4px">GRAPH &middot; last hour</div>
+<canvas id="gcv" width="960" height="380" style="width:100%;max-width:960px;margin-top:6px"></canvas>
 <div id="glegend" style="font-size:.78rem;margin-top:4px"></div>
-<div class="lbl" style="margin-top:18px">COOK PROGRAMS</div>
+</div></section>
+
+<section class="tab" id="tab-programs"><div class="wrap">
+<div class="lbl" style="margin-top:4px">COOK PROGRAMS</div>
 <div id="pgstat" style="display:none;border:1px solid #00D4AA;border-radius:10px;max-width:420px;margin:8px auto;padding:8px">
   <div style="color:#00D4AA;font-size:.95rem;font-weight:600" id="pgname"></div>
   <div style="color:#888;font-size:.8rem;margin:4px 0" id="pgstep"></div>
@@ -111,9 +143,15 @@ select{background:#111;color:#eee;border:2px solid #555;border-radius:8px;font-s
 <div class="lbl" style="margin-top:18px">COOK PROFILES</div>
 <div style="margin:8px 0"><button class="sm" style="min-width:200px;border-color:#FF6B35;color:#FF6B35" onclick="saveProfile()">SAVE CURRENT COOK</button></div>
 <div id="profiles"></div>
-<div class="lbl" style="margin-top:18px">COOK LOGS</div>
+</div></section>
+
+<section class="tab" id="tab-logs"><div class="wrap">
+<div class="lbl" style="margin-top:4px">COOK LOGS</div>
 <div id="logs" style="margin-top:6px"></div>
-<div class="lbl" style="margin-top:18px">PHONE ALERTS</div>
+</div></section>
+
+<section class="tab" id="tab-settings"><div class="wrap">
+<div class="lbl" style="margin-top:4px">PHONE ALERTS</div>
 <div id="podiv" style="display:none">
 <div style="color:#888;font-size:.75rem;margin:4px auto;max-width:400px">Install the <b>Pushover</b> app and paste your keys from pushover.net — safety alarms <b>repeat until acknowledged</b>, even on silent (sounds are set in the Pushover app)</div>
 <div style="margin:6px 0">
@@ -145,6 +183,8 @@ select{background:#111;color:#eee;border:2px solid #555;border-radius:8px;font-s
 <div class="lbl" style="margin-top:18px">WI-FI</div>
 <div id="wifist" style="color:#888;font-size:.85rem;margin:6px 0">--</div>
 <div><button class="sm" style="min-width:200px" onclick="wOpen()">CHANGE WI-FI</button></div>
+</div></section>
+
 <div class="link" id="link"></div>
 
 <div id="logov" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.95);z-index:15;padding:20px 8px;overflow-y:auto">
@@ -228,12 +268,31 @@ var tgtVal = null, pending = null, ws = null, pollTimer = null, curMode = '', la
       '</div>';
   }
   host.innerHTML = html;
+  // PROBES tab: same editor as the COOK cards, list form
+  var pc = '';
+  for (var n = 0; n < 4; n++) {
+    pc += '<div style="margin:6px 0"><button class="sm" style="min-width:230px" ' +
+      'onclick="eOpen('+n+')" id="pcfg'+n+'">PROBE '+(n+1)+'</button></div>';
+  }
+  document.getElementById('pconf').innerHTML = pc;
   var m = '', a = '';
   for (var j = 0; j < MEATS.length; j++) m += '<option>'+MEATS[j]+'</option>';
   for (var k = 0; k < ALARMS.length; k++) a += '<option>'+ALARMS[k]+'</option>';
   document.getElementById('emeat').innerHTML = m;
   document.getElementById('ealarm').innerHTML = a;
 })();
+
+// --- Tab router (hash-based; #cook default, works with back button) ---
+var TABS = ['cook','probes','graphs','programs','logs','settings'];
+function showTab(t){
+  if (TABS.indexOf(t) < 0) t = 'cook';
+  for (var i = 0; i < TABS.length; i++) {
+    document.getElementById('tab-'+TABS[i]).className = 'tab' + (TABS[i] === t ? ' on' : '');
+    document.getElementById('nv-'+TABS[i]).className = TABS[i] === t ? 'on' : '';
+  }
+  if (t === 'graphs') loadGraph();   // fresh draw on entry (30s timer covers the rest)
+}
+window.addEventListener('hashchange', function(){ showTab(location.hash.slice(1)); });
 
 // In-page confirm modal (replaces window.confirm) — resolves true/false
 var mResolve = null;
@@ -368,6 +427,9 @@ function render(s){
       inf = 'not set';
     }
     document.getElementById('inf'+i).innerHTML = inf;
+    // PROBES tab list mirrors the same state
+    document.getElementById('pcfg'+i).textContent =
+      'PROBE ' + (i+1) + (p.en ? ' · ' + (p.fd || 'set') + ' ' + p.tg + '°' : ' · not set');
   }
 }
 
@@ -923,6 +985,7 @@ async function wConnect(){
   }
 }
 
+showTab(location.hash.slice(1));
 poll();
 connectWS();
 loadLogs();
