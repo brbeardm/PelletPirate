@@ -34,13 +34,24 @@ button.warn{border-color:#FF4444;color:#FF4444}
 #ai.on{background:#FF4444;border-color:#FF4444}
 .modes{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:10px 0 14px}
 .probes{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:520px;margin:0 auto}
-.card{border:1px solid #333;border-radius:10px;padding:8px 6px}
-.card .nm{color:#888;font-size:.72rem;letter-spacing:1px;min-height:1em}
-.card .pt{font-size:1.6rem;font-weight:700;margin:2px 0}
-.card .inf{color:#555;font-size:.72rem;min-height:2.2em;line-height:1.5}
-.card .inf .g{color:#44FF44}
+.card{border:1px solid #333;border-radius:10px;padding:10px 8px}
+.card .nm{color:#888;font-size:.75rem;letter-spacing:1px;min-height:1em}
+.card .ct{font-size:2.3rem;font-weight:700;margin:4px 0 2px;line-height:1}
+.card.dis .ct{color:#444}
+.pbar{position:relative;background:#1a1a1a;border-radius:7px;height:17px;margin:6px 10px;overflow:hidden}
+.pfill{background:#FF6B35;height:100%;width:0%;border-radius:7px;transition:width .6s}
+.ptgt{position:absolute;right:7px;top:0;font-size:.74rem;color:#fff;line-height:17px;text-shadow:0 0 3px #000}
+.eta2{color:#ccc;font-size:.88rem;margin-top:5px;min-height:1.15em}
+.rate{color:#888;font-size:.76rem;min-height:1.1em}
+.card .inf{color:#555;font-size:.8rem;min-height:1.2em;line-height:1.5}
+.card .inf .g{color:#44FF44;font-weight:700}
 .card .inf .r{color:#FF4444}
-.card.dis .pt{color:#444}
+/* Per-probe alarm states, mirrored from the LCD card design: red = action
+   alarm firing (pulses), green = goal reached */
+.card.alr{border-color:#FF4444;animation:cardpulse .9s infinite alternate}
+.card.alg{border-color:#22AA44}
+@keyframes cardpulse{from{background:#000}to{background:#2e0a0a}}
+.spark{width:100%;height:28px;display:block;margin-top:4px}
 .card .prow{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:5px}
 .link{color:#555;font-size:.72rem;margin-top:16px}
 #editor{display:none;position:fixed;inset:0;background:rgba(0,0,0,.93);z-index:10;padding:26px 18px;overflow-y:auto}
@@ -63,7 +74,7 @@ nav a.on{color:#FF6B35;font-weight:700;background:#1a1208}
 .wrap{max-width:1100px;margin:0 auto}
 /* Wide screens: probe cards flow to fill the viewport instead of a fixed
    2-col 520px column (phones keep the original look) */
-@media(min-width:700px){.probes{max-width:none;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}}
+@media(min-width:700px){.probes{max-width:none;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}}
 </style>
 </head>
 <body>
@@ -263,8 +274,12 @@ var tgtVal = null, pending = null, ws = null, pollTimer = null, curMode = '', la
   for (var i = 0; i < 4; i++) {
     html += '<div class="card dis" id="c'+i+'" onclick="eOpen('+i+')">' +
       '<div class="nm" id="nm'+i+'">PROBE '+(i+1)+'</div>' +
-      '<div class="pt" id="pt'+i+'">--</div>' +
+      '<div class="ct" id="ct'+i+'">--</div>' +
+      '<div class="pbar"><div class="pfill" id="pf'+i+'"></div><span class="ptgt" id="ptg'+i+'"></span></div>' +
+      '<div class="eta2" id="eta'+i+'">&nbsp;</div>' +
+      '<div class="rate" id="rt'+i+'">&nbsp;</div>' +
       '<div class="inf" id="inf'+i+'"></div>' +
+      '<canvas class="spark" id="sp'+i+'" width="220" height="34"></canvas>' +
       '</div>';
   }
   host.innerHTML = html;
@@ -410,21 +425,45 @@ function render(s){
 
   pgRender(s);
 
+  // Probe cards — same mental model as the LCD, expanded for the room the
+  // web has: big current temp, start→target progress bar, ETA + wall-clock
+  // finish, climb rate (filled by drawSparks), full-word alarm, sparkline.
   if (s.p) for (var i = 0; i < 4; i++) {
     var p = s.p[i];
-    document.getElementById('c'+i).className = 'card' + (p.en ? '' : ' dis');
+    document.getElementById('c'+i).className = 'card' + (p.en ? '' : ' dis') +
+      (p.al === 2 ? ' alr' : p.al === 1 ? ' alg' : '');
     document.getElementById('nm'+i).textContent =
-      'PROBE ' + (i+1) + (p.fd ? ' · ' + p.fd.toUpperCase() : '');
-    document.getElementById('pt'+i).textContent =
+      'P' + (i+1) + (p.fd ? ' · ' + p.fd.toUpperCase() : '');
+    document.getElementById('ct'+i).textContent =
       (p.en && p.t > 0) ? Math.round(p.t) + '°' : '--';
-    var inf = '';
-    if (p.en) {
-      inf = '<span class="g">goal ' + p.tg + '°</span>';
-      if (p.am > 0) inf += ' · <span class="r">' + p.am + '° ' + (p.at || 'alarm') + '</span>';
-      if (p.es >= 0) inf += '<br>~' + p.es + ' min';
-      else if (p.es === -2) inf += '<br><span style="opacity:.7">stalled</span>';
+    var pf = document.getElementById('pf'+i), ptg = document.getElementById('ptg'+i);
+    if (p.en && p.tg > 0) {
+      // start_temp anchors the bar; before it's recorded, 70° is an honest floor
+      var st = (p.st > 0 && p.st < p.tg) ? p.st : 70;
+      var pct = p.t > 0 ? Math.max(0, Math.min(100, (p.t - st) / (p.tg - st) * 100)) : 0;
+      pf.style.width = pct + '%';
+      ptg.textContent = '→ ' + p.tg + '°';
     } else {
-      inf = 'not set';
+      pf.style.width = '0%';
+      ptg.textContent = '';
+    }
+    var eta = ' ';
+    if (p.en) {
+      if (p.es >= 0) {
+        var done = new Date(Date.now() + p.es * 60000);
+        eta = 'ETA ' + Math.floor(p.es/60) + ':' + ('0'+(p.es%60)).slice(-2) +
+              ' · done ~' + done.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
+      } else if (p.es === -2) {
+        eta = 'STALLED — the plateau is real, wrap or wait';
+      }
+    }
+    document.getElementById('eta'+i).textContent = eta;
+    var inf = ' ';
+    if (p.en) {
+      if (p.al === 1) inf = '<span class="g">GOAL REACHED — ' + p.tg + '°</span>';
+      else if (p.am > 0) inf = '<span class="r">Alarm ' + p.am + '° · ' + esc(p.at || 'alarm') + '</span>';
+    } else {
+      inf = 'tap to set up';
     }
     document.getElementById('inf'+i).innerHTML = inf;
     // PROBES tab list mirrors the same state
@@ -700,7 +739,52 @@ async function loadGraph(){
     drawChart(document.getElementById('gcv'), series, '-' + mins + ' min', 'now',
               goalsOf(probes));
     buildLegend(document.getElementById('glegend'), probes);
+    drawSparks(d);
   }catch(e){}
+}
+
+// Card sparklines + climb rate: each probe's last hour as a bare line
+// (scaled to its own min/max), and °/hr slope over the last ~30 min.
+function drawSparks(d){
+  for (var i = 0; i < 4; i++) {
+    var cv = document.getElementById('sp'+i);
+    var ctx = cv.getContext('2d');
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    var en = last && last.p && last.p[i].en;
+    var a = d.p[i], lo = 1e9, hi = -1e9, n = a.length, j;
+    // Climb rate: first/last valid samples within the trailing 30 min window
+    var rt = document.getElementById('rt'+i);
+    rt.textContent = ' ';
+    if (en) {
+      var w = Math.max(2, Math.round(1800 / d.iv));
+      var i1 = -1, i0 = -1;
+      for (j = n - 1; j >= 0 && j >= n - w; j--) {
+        if (a[j] > 0) { if (i1 < 0) i1 = j; i0 = j; }
+      }
+      if (i1 > i0) {
+        var rate = (a[i1] - a[i0]) * 3600 / ((i1 - i0) * d.iv);
+        if (rate > 0.5)       rt.textContent = 'climbing +' + Math.round(rate) + '°/hr';
+        else if (rate < -0.5) rt.textContent = 'falling ' + Math.round(rate) + '°/hr';
+        else                  rt.textContent = 'holding steady';
+      }
+    }
+    if (en) for (j = 0; j < n; j++) if (a[j] > 0) {
+      if (a[j] < lo) lo = a[j];
+      if (a[j] > hi) hi = a[j];
+    }
+    if (!en || lo > hi) continue;        // disabled or no data: blank strip
+    if (hi - lo < 4) { var mid = (hi+lo)/2; lo = mid-2; hi = mid+2; }
+    ctx.strokeStyle = SCOLORS.p[i]; ctx.lineWidth = 2; ctx.beginPath();
+    var pen = false;
+    for (j = 0; j < n; j++) {
+      if (a[j] <= 0) { pen = false; continue; }
+      var x = j / (n-1) * (cv.width-4) + 2;
+      var y = 3 + (hi - a[j]) / (hi - lo) * (cv.height-6);
+      if (pen) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+      pen = true;
+    }
+    ctx.stroke();
+  }
 }
 
 // Chart a cook CSV: header time,ev,mode,grill,tgt,u,fan,aug,ign,p1..p4,rssi,note

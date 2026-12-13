@@ -107,12 +107,16 @@ static int build_status_json(char *buf, int len)
                      esp_app_get_description()->version, ssid_esc);
     for (int i = 0; i < NUM_MEAT_PROBES && n < len; i++) {
         probe_state_t *p = &gs->probes[i];
+        // al: per-probe alarm for card styling — 2 action (red), 1 goal (green)
+        int pal = (gs->probe_alarm[i] == ALARM_ACTIVE) ? 2
+                : (gs->goal_alarm[i] == ALARM_ACTIVE)  ? 1 : 0;
         n += snprintf(buf + n, len - n,
                       "%s{\"en\":%d,\"t\":%.1f,\"tg\":%d,\"es\":%d,"
-                      "\"am\":%d,\"at\":\"%s\",\"fd\":\"%s\"}",
+                      "\"am\":%d,\"at\":\"%s\",\"fd\":\"%s\",\"al\":%d,\"st\":%d}",
                       i ? "," : "", p->enabled ? 1 : 0, p->current_temp,
                       (int)p->target_temp, grill_state_get_est_minutes(i),
-                      (int)p->alarm_temp, p->alarm_type, p->food_type);
+                      (int)p->alarm_temp, p->alarm_type, p->food_type, pal,
+                      (int)p->start_temp);
     }
     if (n < len) n += snprintf(buf + n, len - n, "]");
     grill_state_unlock();
@@ -144,7 +148,8 @@ static esp_err_t root_get_handler(httpd_req_t *req)
                            index_html_end - index_html_start);
 }
 
-#define STATUS_JSON_MAX 1024
+#define STATUS_JSON_MAX 1536   // grew with per-probe al+st fields; keep
+                               // ws_push stack sized for this (see init)
 
 static esp_err_t status_get_handler(httpd_req_t *req)
 {
@@ -1678,7 +1683,7 @@ void webui_init(void)
         ESP_LOGW(TAG, "mDNS init failed (IP access still works)");
     }
 
-    xTaskCreate(ws_push_task, "ws_push", 4096, NULL, 4, NULL);
+    xTaskCreate(ws_push_task, "ws_push", 5120, NULL, 4, NULL);
 
     // Phone push notifications on alarm transitions (Pushover, S3 only)
 #if CONFIG_IDF_TARGET_ESP32S3
