@@ -22,6 +22,7 @@
 #include "actuator.h"
 #include "fanphase.h"
 #include "hopper.h"
+#include "combustion.h"
 #include "webui.h"
 #include "cooklog.h"
 #include "cookprog.h"
@@ -180,17 +181,49 @@ static void heartbeat_timer_cb(void *arg)
 }
 
 // OTA rollback: an OTA'd image must prove itself before it becomes the
-// default. 60s of uptime means the watchdogged control/temp tasks are
-// alive — good enough; if we crash or hang before this fires, the next
-// boot reverts to the previous firmware.
+// default. Healthy uptime alone is not enough — v6.0.0 ran fine for hours
+// with a dead WiFi stack (BLE/WiFi heap collision) and still would have
+// marked itself valid. Since an OTA image by definition arrived over WiFi
+// moments before the reboot, the radio coming back is a fair acceptance
+// test: require 60s uptime AND WiFi alive (STA joined, or the setup AP up
+// so an unprovisioned board can't self-reject). If the radio never shows
+// within the deadline, reject the image and reboot into the previous
+// firmware instead of stranding a headless controller off the network.
+#define OTA_VALID_MIN_SEC     60    // original healthy-uptime requirement
+#define OTA_WIFI_DEADLINE_SEC 300   // radio must be up by here or we revert
+#define OTA_CHECK_PERIOD_SEC  15
+
+static esp_timer_handle_t s_ota_valid_timer;
+
 static void ota_mark_valid_cb(void *arg)
 {
+    static int elapsed = 0;
+    elapsed += OTA_CHECK_PERIOD_SEC;
+
     const esp_partition_t *running = esp_ota_get_running_partition();
     esp_ota_img_states_t st;
-    if (esp_ota_get_state_partition(running, &st) == ESP_OK &&
-        st == ESP_OTA_IMG_PENDING_VERIFY) {
+    if (esp_ota_get_state_partition(running, &st) != ESP_OK ||
+        st != ESP_OTA_IMG_PENDING_VERIFY) {
+        esp_timer_stop(s_ota_valid_timer);   // not a first OTA boot
+        return;
+    }
+
+    grill_state_lock();
+    grill_state_t *gs = grill_state_get();
+    bool radio_ok = gs->wifi_connected || gs->wifi_ap_active;
+    grill_state_unlock();
+
+    if (radio_ok && elapsed >= OTA_VALID_MIN_SEC) {
         esp_ota_mark_app_valid_cancel_rollback();
-        ESP_LOGI(TAG, "OTA image marked valid (60s healthy)");
+        ESP_LOGI(TAG, "OTA image marked valid (%ds healthy, WiFi up)", elapsed);
+        esp_timer_stop(s_ota_valid_timer);
+        return;
+    }
+    if (elapsed >= OTA_WIFI_DEADLINE_SEC) {
+        ESP_LOGE(TAG, "OTA image REJECTED: WiFi radio dead after %ds — "
+                 "rolling back to previous firmware", elapsed);
+        cooklog_event("auto", "OTA ROLLBACK WiFi dead %ds", elapsed);
+        esp_ota_mark_app_invalid_rollback_and_reboot();   // never returns
     }
 }
 
@@ -314,14 +347,16 @@ void app_main(void)
     // Power-loss cook resume (one-shot; deletes itself when decided)
     xTaskCreate(resume_task, "resume", 3072, NULL, 3, NULL);
 
-    // OTA self-check: mark this image valid after 60s of healthy uptime
+    // OTA self-check: accept this image only after 60s healthy uptime AND
+    // a live WiFi radio; reject + roll back if the radio stays dead (see
+    // ota_mark_valid_cb). Checks every 15s until it decides.
     const esp_timer_create_args_t ota_valid_args = {
         .callback = ota_mark_valid_cb,
         .name = "ota_valid",
     };
-    esp_timer_handle_t ota_valid_timer;
-    if (esp_timer_create(&ota_valid_args, &ota_valid_timer) == ESP_OK) {
-        esp_timer_start_once(ota_valid_timer, 60 * 1000000ULL);
+    if (esp_timer_create(&ota_valid_args, &s_ota_valid_timer) == ESP_OK) {
+        esp_timer_start_periodic(s_ota_valid_timer,
+                                 OTA_CHECK_PERIOD_SEC * 1000000ULL);
     }
 
     // LVGL takes over the display
@@ -330,6 +365,12 @@ void app_main(void)
 
     // WiFi dashboard — async, LCD-first; failure never blocks the grill
     webui_init();
+
+    // Combustion wireless probe scanner (rung 1: observe + log only).
+    // After webui_init so WiFi claims its internal RAM first — the BLE
+    // controller's allocation lands on top and both heap marks get logged.
+    // No-op on builds without NimBLE (V2).
+    combustion_init();
 
     ESP_LOGI(TAG, "PelletPirate V2 running.");
 }

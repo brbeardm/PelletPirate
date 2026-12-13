@@ -145,17 +145,58 @@ against the wired grill channel.
 - Column naming ties to **slot numbers W1–W4**, stable across cooks via sticky
   binding (§3) — so a season of CSVs tracks each physical probe.
 
-## 7. UI
+## 7. UI — DESIGN LOCKED 2026-12-12 (bench session with user)
 
-- **LCD dashboard: active probes only** (enabled, or wireless-online) — decided;
-  up to 9 channels never fit the restacked V5 layout and real cooks don't use
-  them all. Wireless rows get a small antenna/battery glyph. LVGL, snprintf
-  (no %f).
-- **Web UI (flagship)**: all bound probes with wireless badge, battery icon,
-  RSSI, online state; unbound-discovered list on the settings page for pairing.
-  Web-first parity; both ship in the same release.
-- Menu probe navigation extends 1–4 → all 8 slots; wireless slots marked, and
-  skipped when unbound.
+**Shared model:** wireless slots are **W1–W4** everywhere (user-facing + CSV
+w/a columns). No color chips — user's probes are both yellow; he marks them
+physically (red dots). Color ID still parsed/logged, just not rendered.
+
+### LCD Cook Dashboard — 2×3 probe card grid (replaces 3-rows-per-probe)
+
+- Hero compresses to ONE line: grill `current° → target°` + mode + alarm
+  banner space. Temps stay top-left.
+- Below: **2 columns × 3 rows of probe cards** (6 on screen), filled by
+  *active* probes (enabled, or wireless-online) in slot order. Card anatomy:
+  ```
+  ┌─ P1 Brisket ───────────┐   row 1: slot + meat
+  │ 163°→203°→ET 2:40      │   row 2: current → target → ETA (h:mm)
+  │ 120° Whiskey Shot      │   row 3: action alarm temp + name
+  └────────────────────────┘
+  ```
+  Row-2 fallback if it clips: drop "ET " prefix, then thin chevrons.
+  Row 3: ellipsize long alarm names; no alarm → goal state or blank.
+- Wireless cards: small RSSI glyph in corner; battery icon ONLY when low;
+  offline = grayed card, slot name stays visible, temps become "—".
+- Alarm state renders on the card itself (border/bg in alarm-class color:
+  green goal / red action) AND the hero banner.
+- Overflow (>6 active): encoder rotation pages the grid. NO auto-cycling —
+  the screen never moves on its own. Dormant with current hardware (4+2).
+- Bottom status bar unchanged (hopper %, WiFi, clock). LVGL, snprintf (no %f).
+
+### Web — full tab restructure (prerequisite step, before wireless cards)
+
+Current single-scroll page is recast behind a top nav; responsive layout
+that actually uses the viewport (CSS grid, cards flow: 4-5 across desktop,
+2 across phone). Still one embedded HTML + existing WebSocket feed.
+
+Top nav (frequency-ordered): **COOK | PROBES | GRAPHS | PROGRAMS | LOGS |
+SETTINGS**
+- COOK: grill hero + same card model as LCD (same anatomy, same W labels);
+  web card adds last-hour sparkline + tap-to-edit target.
+- PROBES: all 8 slots' config + wireless pairing panel (discovered list
+  shows LIVE temps — pinch-the-tip-to-identify; pair/forget/reassign).
+- GRAPHS: existing graph, full viewport, per-probe toggles.
+- PROGRAMS: cook programs + profiles together.
+- LOGS: cook log browser/download (promoted — it's the rung 1-4 evaluation
+  workflow).
+- SETTINGS: Pushover, hopper cal, WiFi, OTA/version.
+
+**Build order:** (1) web tab restructure, zero behavior change, verify;
+(2) responsive COOK card grid for wired probes; (3) rung 2 proper — both
+surfaces' wireless UI in the same release. Headroom note: post heap-fix
+(LVGL pool → PSRAM via ui/linker.lf) UI work costs PSRAM/flash only
+(8MB/1.2MB free), not the ~52KB internal steady-state margin.
+
 - Probe alarm/target/food-type setup identical to wired — it IS the same
   `probe_state_t`.
 
@@ -201,14 +242,14 @@ rehearsal before integration** (§9 rung 1).
 
 ## Open questions carried forward
 
-- **User-facing numbering.** User's mental model: P1 grill, 2–5 wired meat,
-  **6–9 wireless**. Firmware/manual/CSV currently label wired meat probes
-  **1–4** (because the grill jack is selectable, meat numbering can't follow
-  jack numbers). Options: (a) wireless = "Probe 5–8" (continues internal
-  sequence, zero churn, breaks user's 6–9 model), (b) wireless = "W1–W4"
-  (unambiguous, matches CSV w/a columns — **lean**), (c) renumber everything to
-  jack-style 2–5/6–9 (matches user model, churns manual/UI/CSV). Decide at rung
-  2 before labels ship.
+- ~~User-facing numbering~~ **DECIDED 2026-12-12: W1–W4** (user confirmed;
+  matches CSV w/a columns; wired stay P1–P4).
+- **Display node beacon filter (rung 2):** the WiFi Display's own MeatNet
+  beacon shows up in the registry as a ghost "probe" (serial decodes as
+  ASCII, e.g. 30303154 = "T100…", 369°F sentinel temps, hop≥1). Bench rung 1
+  shows it raw (fine); rung 2 must filter non-probe node beacons from the
+  pairing list (require product-type==probe, or repeated ads whose serial
+  was also heard/paired as a probe).
 - Auto-restore wireless PID source after link healthy N min, or manual-only
   re-select? (lean: manual-only for v1)
 - Staleness timeout value (lean: 30s; tune from rung-1 bench data)

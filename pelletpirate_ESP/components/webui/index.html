@@ -58,6 +58,7 @@ select{background:#111;color:#eee;border:2px solid #555;border-radius:8px;font-s
 <body>
 <div id="staleban" style="display:none;position:sticky;top:0;z-index:50;background:#B00020;color:#fff;font-weight:bold;text-align:center;padding:10px;font-size:.95rem">⚠ DISCONNECTED — readings are STALE, do not trust them</div>
 <h1>PELLETPIRATE</h1>
+<div class="lbl" id="fwver" style="margin-top:-6px"></div>
 <div class="alarm" id="alarm" onclick="ackAlarm()">
   <span id="altxt"></span><br><span class="hint">tap to silence</span>
 </div>
@@ -290,6 +291,7 @@ function render(s){
   if (s.pv !== undefined && s.pv !== lastPv) { lastPv = s.pv; loadProfiles(); }
   document.getElementById('wifist').textContent =
     s.ssid ? s.ssid + '  (' + s.rssi + ' dBm)' : 'not connected';
+  if (s.fw) document.getElementById('fwver').textContent = 'V' + s.fw;
   document.getElementById('gt').textContent = Math.round(s.gt) + '°F';
   if (!pending && !typing) {
     tgtVal = s.tgt;

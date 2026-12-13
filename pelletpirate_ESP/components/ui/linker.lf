@@ -1,0 +1,14 @@
+# Move ALL of LVGL's static RAM (.bss + COMMON) to PSRAM. The 64KB builtin
+# lv_malloc pool (CONFIG_LV_MEM_SIZE_KILOBYTES) was the single largest
+# internal-RAM tenant (66KB of the 103KB app .bss) and collided with the
+# BLE controller's ~64KB heap bite on v6.0.0 first boot — WiFi survived but
+# httpd/LVGL/BLE all starved (18KB free, largest block 7KB).
+#
+# Safe because every LVGL static is CPU-only: the SPI-DMA draw buffers are
+# allocated separately by esp_lvgl_port at runtime, not from this pool.
+# Requires CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y (sdkconfig.s5);
+# scheme `extram_bss` is defined by esp_wifi/linker.lf.
+[mapping:lvgl_psram]
+archive: liblvgl__lvgl.a
+entries:
+    * (extram_bss)

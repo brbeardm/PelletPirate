@@ -18,6 +18,7 @@
 #include "lwip/sockets.h"
 #include "lwip/netdb.h"
 #include "esp_ota_ops.h"
+#include "esp_app_desc.h"
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "mdns.h"
@@ -27,6 +28,7 @@
 #include "esp_timer.h"
 #include "esp_heap_caps.h"
 #include "hopper.h"
+#include "combustion.h"
 #include "sdkconfig.h"
 #if CONFIG_IDF_TARGET_ESP32S3
 #include "esp_http_client.h"
@@ -90,7 +92,7 @@ static int build_status_json(char *buf, int len)
 #if CONFIG_PELLETPIRATE_BOARD_V5
                      "\"pel\":%d,"
 #endif
-                     "\"ssid\":\"%s\",\"p\":[",
+                     "\"fw\":\"%s\",\"ssid\":\"%s\",\"p\":[",
                      gs->grill_temp, gs->grill_target,
                      grill_mode_name(gs->mode), rssi,
                      grill_state_get_elapsed_minutes(),
@@ -102,7 +104,7 @@ static int build_status_json(char *buf, int len)
 #if CONFIG_PELLETPIRATE_BOARD_V5
                      gs->hopper_pct,
 #endif
-                     ssid_esc);
+                     esp_app_get_description()->version, ssid_esc);
     for (int i = 0; i < NUM_MEAT_PROBES && n < len; i++) {
         probe_state_t *p = &gs->probes[i];
         n += snprintf(buf + n, len - n,
@@ -962,6 +964,17 @@ static esp_err_t hopper_post_handler(httpd_req_t *req)
 }
 #endif // CONFIG_PELLETPIRATE_BOARD_V5
 
+// GET /api/combustion — wireless-probe registry raw dump (rung-1 bench view;
+// everything the scanner knows, keyed by probe serial). {"enabled":false}
+// on builds without BLE.
+static esp_err_t combustion_get_handler(httpd_req_t *req)
+{
+    char buf[1024];
+    combustion_status_json(buf, sizeof(buf));
+    httpd_resp_set_type(req, "application/json");
+    return httpd_resp_send(req, buf, HTTPD_RESP_USE_STRLEN);
+}
+
 // --- OTA firmware update ---
 // POST /api/ota with the raw .bin as the body writes the next app slot and
 // reboots. Refused while the grill is running unless ?force=1 — a forced
@@ -1316,7 +1329,7 @@ static void start_webserver(void)
 
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     config.lru_purge_enable = true;
-    config.max_uri_handlers = 32;  // default 8 silently drops extras; we register up to 30
+    config.max_uri_handlers = 32;  // default 8 silently drops extras; we register up to 31
     config.stack_size = 8192;      // default 4k overflows in the wifi-scan handler
 
     esp_err_t err = httpd_start(&s_server, &config);
@@ -1444,6 +1457,10 @@ static void start_webserver(void)
     httpd_register_uri_handler(s_server, &hop_g);
     httpd_register_uri_handler(s_server, &hop_p);
 #endif
+    const httpd_uri_t comb = {
+        .uri = "/api/combustion", .method = HTTP_GET, .handler = combustion_get_handler,
+    };
+    httpd_register_uri_handler(s_server, &comb);
     httpd_register_uri_handler(s_server, &prog_ls);
     httpd_register_uri_handler(s_server, &prog_gt);
     httpd_register_uri_handler(s_server, &prog_pt);

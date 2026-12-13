@@ -5,6 +5,7 @@
          "ui_wifi.c" "ui_graphs.c" "logo_img.c"
     INCLUDE_DIRS "include"
     REQUIRES lvgl hx8357d backlight encoder grill_state cooklog esp_timer webui
+    LDFRAGMENTS "linker.lf"
 )
 
 

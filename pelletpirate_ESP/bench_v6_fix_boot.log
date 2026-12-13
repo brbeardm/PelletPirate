@@ -1,0 +1,456 @@
+
+--- port opened ---
+[0;32mI (133) esp_image: segment 1: paddr=000ab398 vaddr=3fc9f7[0;32mI (345) esp_image: segment 3: paddr=001c8b40 vaddr=3fca4380 size=0103ch (  4156) load[0m
+[0;32mI (346) esp_image: segment 4: paddr=001c9b84 vaddr=40374000 size=1b6a8h (112296) load[0m
+[0;32mI (371) esp_image: segment 5: paddr=001e5234 vaddr=600fe100 size=00004h (     4) load[0m
+[0;32mI (382) boot: Loaded app from partition at offset 0x20000[0m
+[0;32mI (387) boot: Set actual ota_seq=1 in otadata[0][0m
+[0;32mI (387) boot: Disabling RNG early entropy source...[0m
+[0;32mI (388) octal_psram: vendor id    : 0x0d (AP)[0m
+[0;32mI (388) octal_psram: dev id       : 0x02 (generation 3)[0m
+[0;32mI (389) octal_psram: density      : 0x03 (64 Mbit)[0m
+[0;32mI (389) octal_psram: good-die     : 0x01 (Pass)[0m
+[0;32mI (389) octal_psram: Latency      : 0x01 (Fixed)[0m
+[0;32mI (389) octal_psram: VCC          : 0x01 (3V)[0m
+[0;32mI (390) octal_psram: SRF          : 0x01 (Fast Refresh)[0m
+[0;32mI (390) octal_psram: BurstType    : 0x01 (Hybrid Wrap)[0m
+[0;32mI (390) octal_psram: BurstLen     : 0x01 (32 Byte)[0m
+[0;32mI (391) octal_psram: Readlatency  : 0x02 (10 cycles@Fixed)[0m
+[0;32mI (391) octal_psram: DriveStrength: 0x00 (1/1)[0m
+[0;32mI (392) MSPI Timing: PSRAM timing tuning index: 5[0m
+[0;32mI (392) esp_psram: Found 8MB PSRAM device[0m
+[0;32mI (392) esp_psram: Speed: 80MHz[0m
+[0;32mI (393) cpu_start: Multicore app[0m
+[0;32mI (816) esp_psram: SPI SRAM memory test OK[0m
+[0;32mI (826) cpu_start: Pro cpu start user code[0m
+[0;32mI (827) cpu_start: cpu freq: 160000000 Hz[0m
+[0;32mI (827) app_init: Application information:[0m
+[0;32mI (827) app_init: Project name:     pelletpirate[0m
+[0;32mI (827) app_init: App version:      6.0.0[0m
+[0;32mI (827) app_init: Compile time:     Dec 12 2026 19:24:37[0m
+[0;32mI (828) app_init: ELF file SHA256:  4cc30bf70...[0m
+[0;32mI (828) app_init: ESP-IDF:          v5.3.2[0m
+[0;32mI (828) efuse_init: Min chip rev:     v0.0[0m
+[0;32mI (828) efuse_init: Max chip rev:     v0.99 [0m
+[0;32mI (828) efuse_init: Chip rev:         v0.2[0m
+[0;32mI (828) heap_init: Initializing. RAM available for dynamic allocation:[0m
+[0;32mI (829) heap_init: At 3FCA9978 len 0003FD98 (255 KiB): RAM[0m
+[0;32mI (829) heap_init: At 3FCE9710 len 00005724 (21 KiB): RAM[0m
+[0;32mI (829) heap_init: At 3FCF0000 len 00008000 (32 KiB): DRAM[0m
+[0;32mI (830) heap_init: At 600FE104 len 00001EE4 (7 KiB): RTCRAM[0m
+[0;32mI (830) esp_psram: Adding pool of 8108K of PSRAM memory to heap allocator[0m
+[0;32mI (831) spi_flash: detected chip: generic[0m
+[0;32mI (831) spi_flash: flash io: dio[0m
+[0;32mI (832) sleep: Configure to isolate all GPIO pins in sleep state[0m
+[0;32mI (833) sleep: Enable automatic switching of GPIO sleep configuration[0m
+[0;32mI (833) coexist: coex firmware version: cbb41d7[0m
+[0;32mI (834) coexist: coexist rom version e7ae62f[0m
+[0;32mI (834) main_task: Started on CPU0[0m
+[0;32mI (844) esp_psram: Reserving pool of 32K of internal memory for DMA/internal allocations[0m
+[0;32mI (844) main_task: Calling app_main()[0m
+[0;32mI (844) gpio: GPIO[17]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (844) gpio: GPIO[10]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (844) gpio: GPIO[3]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (844) gpio: GPIO[9]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (844) gpio: GPIO[2]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (844) gpio: GPIO[4]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (844) gpio: GPIO[48]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (844) gpio: GPIO[42]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (844) gpio: GPIO[12]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (844) gpio: GPIO[21]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (844) gpio: GPIO[15]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (844) gpio: GPIO[18]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (1624) hx8357d: HX8357D initialized (320x480)[0m
+[0;32mI (1654) backlight: Backlight ready (off), saved level 70%[0m
+[0;32mI (1654) backlight: Backlight 70%[0m
+[0;32mI (3144) pelletpirate: Boot splash displayed[0m
+[0;32mI (3144) gpio: GPIO[5]| InputEn: 1| OutputEn: 0| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (3144) gpio: GPIO[6]| InputEn: 1| OutputEn: 0| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (3144) gpio: GPIO[7]| InputEn: 1| OutputEn: 0| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (3144) gpio: GPIO[5]| InputEn: 1| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (3144) gpio: GPIO[6]| InputEn: 1| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (3154) gpio: GPIO[6]| InputEn: 1| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (3154) gpio: GPIO[5]| InputEn: 1| OutputEn: 0| OpenDrain: 0| Pullup: 1| Pulldown: 0| Intr:0 [0m
+[0;32mI (3154) encoder: Encoder initialized, PCNT quadrature (A=5 B=6 BTN=7), state A=0 B=1 BTN=1[0m
+[0;32mI (3154) grill_state: Settings loaded from NVS, target=275[0m
+[0;32mI (3154) grill_state: Grill state initialized, target=275[0m
+[0;32mI (3184) cooklog: LittleFS mounted: 88 KB used of 10112 KB, interval 30s[0m
+[0;32mI (3184) gpio: GPIO[4]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (3194) max31865: CS 4: MAX31865 initialized (config 0xD0)[0m
+[0;32mI (3194) gpio: GPIO[48]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (3204) max31865: CS 48: MAX31865 initialized (config 0xD0)[0m
+[0;32mI (3204) gpio: GPIO[42]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (3214) max31865: CS 42: MAX31865 initialized (config 0xD0)[0m
+[0;32mI (3214) gpio: GPIO[12]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (3224) max31865: CS 12: MAX31865 initialized (config 0xD0)[0m
+[0;32mI (3224) gpio: GPIO[21]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (3234) max31865: CS 21: MAX31865 initialized (config 0xD0)[0m
+[0;32mI (3234) gpio: GPIO[10]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;33mW (3234) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (3234) gpio: GPIO[3]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (3234) gpio: GPIO[9]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (3234) actuator: Actuator control started (FAN=10 IGNITER=3 AUGER=9, all LOW)[0m
+[0;32mI (3234) gpio: GPIO[10]| InputEn: 0| OutputEn: 1| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:0 [0m
+[0;32mI (3234) gpio: GPIO[8]| InputEn: 1| OutputEn: 0| OpenDrain: 0| Pullup: 0| Pulldown: 0| Intr:3 [0m
+[0;32mI (3234) fanphase: FAN level 0.00 (off, fire delay 0 us)[0m
+[0;32mI (3234) fanphase: phase engine up: ZC=IO8 fan=IO10, floor 30%[0m
+[0;32mI (3234) hopper: gauge up: IO14/ADC2_CH3, depth=10.0", cal captured[0m
+[0;32mI (3234) pelletpirate: Starting LVGL...[0m
+[0;32mI (3234) ui: Initializing LVGL...[0m
+[0;33mW (3244) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (3274) ui: LVGL initialized, splash screen active[0m
+[0;32mI (3274) pp: pp rom version: e7ae62f[0m
+[0;32mI (3274) net80211: net80211 rom version: e7ae62f[0m
+I (3284) wifi:wifi driver task: 3fcd7fe8, prio:23, stack:6656, core=0
+I (3294) wifi:wifi firmware version: b0fd6006b
+I (3294) wifi:wifi certification version: v7.0
+I (3294) wifi:config NVS flash: enabled
+I (3294) wifi:config nano formating: disabled
+I (3294) wifi:Init data frame dynamic rx buffer num: 32
+I (3294) wifi:Init static rx mgmt buffer num: 5
+I (3294) wifi:Init management short buffer num: 32
+I (3294) wifi:Init static tx buffer num: 16
+I (3294) wifi:Init tx cache buffer num: 32
+I (3294) wifi:Init static tx FG buffer num: 2
+I (3294) wifi:Init static rx buffer size: 1600
+I (3294) wifi:Init static rx buffer num: 10
+I (3294) wifi:Init dynamic rx buffer num: 32
+[0;32mI (3294) wifi_init: rx ba win: 6[0m
+[0;32mI (3294) wifi_init: accept mbox: 6[0m
+[0;32mI (3294) wifi_init: tcpip mbox: 32[0m
+[0;32mI (3294) wifi_init: udp mbox: 6[0m
+[0;32mI (3294) wifi_init: tcp mbox: 6[0m
+[0;32mI (3294) wifi_init: tcp tx win: 5760[0m
+[0;32mI (3294) wifi_init: tcp rx win: 5760[0m
+[0;32mI (3294) wifi_init: tcp mss: 1440[0m
+[0;32mI (3294) wifi_init: WiFi/LWIP prefer SPIRAM[0m
+[0;32mI (3304) wifi_init: WiFi IRAM OP enabled[0m
+[0;32mI (3304) wifi_init: WiFi RX IRAM OP enabled[0m
+W (3304) wifi:Password length matches WPA2 standards, authmode threshold changes from OPEN to WPA2
+[0;32mI (3304) phy_init: phy_version 680,a6008b2,Jun  4 2024,16:41:10[0m
+I (3334) wifi:mode : sta (90:70:69:0d:02:48)
+I (3334) wifi:enable tsf
+[0;32mI (3344) mdns_mem: mDNS task will be created from internal RAM[0m
+[0;32mI (3344) webui: mDNS: pelletpirate.local[0m
+[0;32mI (3344) webui: WiFi station starting, SSID 'Mywifi_ATT'[0m
+[0;32mI (3344) combustion: pre-BLE internal heap free=100031 min=100031 largest=31744[0m
+[0;32mI (3344) BLE_INIT: BT controller compile version [d752dea][0m
+[0;32mI (3344) BLE_INIT: Bluetooth MAC: 90:70:69:0d:02:4a[0m
+I (3354) wifi:new:<11,0>, old:<1,0>, ap:<255,255>, sta:<11,0>, prof:1, snd_ch_cfg:0x0
+I (3354) wifi:state: init -> auth (0xb0)
+[0;33mW (3354) hopper: no sensor on J9 (156 mV) — gauge shows '--'[0m
+I (3354) wifi:state: auth -> assoc (0x0)
+[0;32mI (3364) NimBLE: Failed to restore IRKs from store; status=8
+[0m
+[0;32mI (3364) combustion: NimBLE synced; internal heap free=66655 min=66311[0m
+[0;32mI (3364) NimBLE: GAP procedure initiated: discovery; [0m
+[0;32mI (3364) NimBLE: own_addr_type=0 filter_policy=0 passive=1 limited=0 filter_duplicates=0 [0m
+[0;32mI (3364) NimBLE: duration=forever[0m
+[0;32mI (3364) NimBLE: 
+[0m
+I (3364) wifi:state: assoc -> run (0x10)
+[0;32mI (3364) combustion: passive scan up (window 50/300 ms)[0m
+[0;32mI (3374) combustion: post-BLE internal heap free=66379 min=65931 largest=31744[0m
+[0;32mI (3374) pelletpirate: PelletPirate V2 running.[0m
+[0;32mI (3374) main_task: Returned from app_main()[0m
+I (3384) wifi:connected with Mywifi_ATT, aid = 15, channel 11, BW20, bssid = 6c:cd:d6:e7:38:b5
+I (3384) wifi:security: WPA2-PSK, phy: bgn, rssi: -56
+I (3384) wifi:pm start, type: 1
+
+I (3384) wifi:dp: 1, bi: 102400, li: 3, scale listen interval from 307200 us to 307200 us
+I (3384) wifi:set rx beacon pti, rx_bcn_pti: 14, bcn_timeout: 25000, mt_pti: 14, mt_time: 10000
+I (3394) wifi:dp: 2, bi: 102400, li: 4, scale listen interval from 307200 us to 409600 us
+I (3394) wifi:AP's beacon interval = 102400 us, DTIM period = 2
+I (3404) wifi:<ba-add>idx:0 (ifx:0, 6c:cd:d6:e7:38:b5), tid:0, ssn:0, winSize:64
+[0;33mW (3504) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (3634) max31865: CS 12: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (3824) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (3884) pelletpirate: RTD: grill=0.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+I (4224) wifi:<ba-add>idx:1 (ifx:0, 6c:cd:d6:e7:38:b5), tid:5, ssn:2, winSize:64
+[0;32mI (4234) fanphase: ZC: 119 Hz | period us min/avg/max 8318/8331/8342 | HIGH width us min/avg/max 333/340/358 | raw 240, chatter 0[0m
+[0;32mI (4384) esp_netif_handlers: sta ip: 192.168.1.81, mask: 255.255.255.0, gw: 192.168.1.216[0m
+[0;32mI (4384) webui: WiFi connected: 192.168.1.81[0m
+[0;32mI (4384) webui: web server up (internal free 54751, largest block 31744)[0m
+[0;32mI (4384) webui: HTTP server started (REST + WS + OTA + push + programs)[0m
+[0;32mI (5234) fanphase: ZC: 120 Hz | period us min/avg/max 8328/8331/8335 | HIGH width us min/avg/max 334/341/348 | raw 241, chatter 0[0m
+[0;33mW (5884) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (5904) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (5914) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (5924) max31865: CS 12: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (5944) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (5954) pelletpirate: RTD: grill=0.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (6234) fanphase: ZC: 120 Hz | period us min/avg/max 8324/8331/8339 | HIGH width us min/avg/max 331/340/351 | raw 243, chatter 0[0m
+[0;32mI (6584) ui: Splash complete, loading main menu...[0m
+[0;32mI (7234) fanphase: ZC: 120 Hz | period us min/avg/max 8327/8331/8335 | HIGH width us min/avg/max 334/340/349 | raw 244, chatter 4[0m
+[0;33mW (7954) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (7974) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (7984) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (8104) max31865: CS 12: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (8114) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (8134) pelletpirate: RTD: grill=0.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (8234) fanphase: ZC: 120 Hz | period us min/avg/max 8328/8331/8335 | HIGH width us min/avg/max 333/341/350 | raw 245, chatter 3[0m
+[0;32mI (8374) combustion: heap internal free=52967 min=52703 largest=30720 dropped=0[0m
+[0;32mI (9234) fanphase: ZC: 120 Hz | period us min/avg/max 8328/8331/8335 | HIGH width us min/avg/max 333/341/348 | raw 243, chatter 3[0m
+[0;33mW (10154) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (10184) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (10194) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (10214) max31865: CS 12: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (10224) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (10234) fanphase: ZC: 120 Hz | period us min/avg/max 8323/8331/8340 | HIGH width us min/avg/max 333/341/377 | raw 245, chatter 4[0m
+[0;32mI (10234) pelletpirate: RTD: grill=0.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (11234) fanphase: ZC: 120 Hz | period us min/avg/max 8327/8331/8336 | HIGH width us min/avg/max 333/341/350 | raw 246, chatter 2[0m
+[0;32mI (12234) fanphase: ZC: 120 Hz | period us min/avg/max 8326/8331/8335 | HIGH width us min/avg/max 333/341/349 | raw 247, chatter 1[0m
+[0;33mW (12234) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (12264) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (12274) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (12294) max31865: CS 12: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (12304) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (12424) pelletpirate: RTD: grill=0.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (13234) fanphase: ZC: 120 Hz | period us min/avg/max 8328/8331/8335 | HIGH width us min/avg/max 334/341/348 | raw 246, chatter 1[0m
+[0;32mI (13374) combustion: heap internal free=52967 min=52703 largest=30720 dropped=0[0m
+[0;32mI (14234) fanphase: ZC: 121 Hz | period us min/avg/max 8326/8331/8336 | HIGH width us min/avg/max 332/342/361 | raw 248, chatter 7[0m
+[0;33mW (14504) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (14514) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (14534) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (14544) max31865: CS 12: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (14664) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (14674) pelletpirate: RTD: grill=0.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (15234) fanphase: ZC: 120 Hz | period us min/avg/max 8326/8331/8336 | HIGH width us min/avg/max 334/341/350 | raw 249, chatter 6[0m
+[0;32mI (16234) fanphase: ZC: 120 Hz | period us min/avg/max 8324/8331/8335 | HIGH width us min/avg/max 333/342/352 | raw 245, chatter 5[0m
+[0;33mW (16684) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (16744) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (16754) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (16774) max31865: CS 12: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (16784) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (16904) pelletpirate: RTD: grill=0.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (17234) fanphase: ZC: 120 Hz | period us min/avg/max 8326/8331/8339 | HIGH width us min/avg/max 334/342/358 | raw 243, chatter 0[0m
+[0;32mI (18234) fanphase: ZC: 120 Hz | period us min/avg/max 8327/8331/8336 | HIGH width us min/avg/max 334/342/349 | raw 243, chatter 1[0m
+[0;32mI (18374) combustion: heap internal free=52967 min=51543 largest=30720 dropped=0[0m
+[0;33mW (18904) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (18924) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (18984) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (18994) max31865: CS 12: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (19014) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (19024) pelletpirate: RTD: grill=0.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (19234) fanphase: ZC: 120 Hz | period us min/avg/max 8322/8331/8341 | HIGH width us min/avg/max 333/342/350 | raw 243, chatter 1[0m
+[0;32mI (20234) fanphase: ZC: 120 Hz | period us min/avg/max 8327/8331/8337 | HIGH width us min/avg/max 333/342/356 | raw 246, chatter 3[0m
+[0;33mW (21064) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (21074) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (21094) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (21104) max31865: CS 12: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (21224) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (21234) fanphase: ZC: 120 Hz | period us min/avg/max 8327/8331/8336 | HIGH width us min/avg/max 333/342/361 | raw 244, chatter 2[0m
+[0;32mI (21234) pelletpirate: RTD: grill=0.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (22234) fanphase: ZC: 120 Hz | period us min/avg/max 8309/8331/8350 | HIGH width us min/avg/max 319/341/349 | raw 243, chatter 1[0m
+[0;32mI (23234) fanphase: ZC: 120 Hz | period us min/avg/max 8328/8331/8334 | HIGH width us min/avg/max 334/342/379 | raw 243, chatter 1[0m
+[0;33mW (23244) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (23304) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (23314) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (23334) max31865: CS 12: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (23344) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (23374) combustion: heap internal free=52967 min=51543 largest=30720 dropped=0[0m
+[0;32mI (23464) pelletpirate: RTD: grill=0.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (24234) fanphase: ZC: 120 Hz | period us min/avg/max 8308/8331/8357 | HIGH width us min/avg/max 314/342/354 | raw 242, chatter 2[0m
+[0;32mI (25234) fanphase: ZC: 120 Hz | period us min/avg/max 8328/8331/8335 | HIGH width us min/avg/max 333/342/350 | raw 246, chatter 4[0m
+[0;33mW (25464) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (25484) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (25544) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (25554) max31865: CS 12: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (25554) max31865: CS 12: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (25574) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (25704) pelletpirate: RTD: grill=0.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (26234) fanphase: ZC: 120 Hz | period us min/avg/max 8327/8331/8338 | HIGH width us min/avg/max 333/342/348 | raw 245, chatter 3[0m
+[0;32mI (27234) fanphase: ZC: 120 Hz | period us min/avg/max 8324/8331/8341 | HIGH width us min/avg/max 332/342/350 | raw 241, chatter 0[0m
+[0;33mW (27704) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (27724) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (27784) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (27794) max31865: CS 12: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (27814) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (27824) pelletpirate: RTD: grill=0.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (28234) fanphase: ZC: 120 Hz | period us min/avg/max 8328/8331/8336 | HIGH width us min/avg/max 335/343/351 | raw 243, chatter 3[0m
+[0;32mI (28374) combustion: heap internal free=52967 min=51543 largest=30720 dropped=0[0m
+[0;32mI (29234) fanphase: ZC: 120 Hz | period us min/avg/max 8328/8331/8337 | HIGH width us min/avg/max 335/342/352 | raw 245, chatter 0[0m
+[0;33mW (29864) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (29874) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (29894) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (29904) max31865: CS 12: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (30024) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (30034) pelletpirate: RTD: grill=0.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (30234) fanphase: ZC: 120 Hz | period us min/avg/max 8327/8331/8337 | HIGH width us min/avg/max 334/342/351 | raw 244, chatter 2[0m
+[0;32mI (31234) fanphase: ZC: 120 Hz | period us min/avg/max 8326/8331/8338 | HIGH width us min/avg/max 334/342/350 | raw 245, chatter 4[0m
+[0;33mW (32044) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (32104) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (32114) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (32134) max31865: CS 12: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (32144) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (32234) fanphase: ZC: 120 Hz | period us min/avg/max 8324/8331/8340 | HIGH width us min/avg/max 334/342/349 | raw 242, chatter 1[0m
+[0;32mI (32264) pelletpirate: RTD: grill=0.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (33234) fanphase: ZC: 120 Hz | period us min/avg/max 8328/8331/8336 | HIGH width us min/avg/max 335/342/349 | raw 246, chatter 2[0m
+[0;32mI (33374) combustion: heap internal free=52127 min=51543 largest=30720 dropped=0[0m
+[0;32mI (34234) fanphase: ZC: 120 Hz | period us min/avg/max 8327/8331/8337 | HIGH width us min/avg/max 333/341/350 | raw 243, chatter 1[0m
+[0;33mW (34264) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (34294) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (34344) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (34354) max31865: CS 12: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (34374) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (34384) pelletpirate: RTD: grill=0.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (35234) fanphase: ZC: 120 Hz | period us min/avg/max 8325/8331/8338 | HIGH width us min/avg/max 331/342/355 | raw 245, chatter 1[0m
+[0;32mI (36234) fanphase: ZC: 120 Hz | period us min/avg/max 8328/8332/8338 | HIGH width us min/avg/max 334/409/8330 | raw 249, chatter 6[0m
+[0;33mW (36404) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (36424) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (36434) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (36454) max31865: CS 12: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (36464) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (36584) pelletpirate: RTD: grill=0.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (37234) fanphase: ZC: 120 Hz | period us min/avg/max 8327/8332/8338 | HIGH width us min/avg/max 335/342/349 | raw 242, chatter 2[0m
+[0;32mI (38234) fanphase: ZC: 120 Hz | period us min/avg/max 8328/8332/8337 | HIGH width us min/avg/max 332/341/349 | raw 247, chatter 4[0m
+[0;32mI (38374) combustion: heap internal free=52967 min=51543 largest=30720 dropped=0[0m
+[0;33mW (38584) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (38604) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (38664) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (38674) max31865: CS 12: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (38694) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (38704) pelletpirate: RTD: grill=0.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (39234) fanphase: ZC: 120 Hz | period us min/avg/max 8327/8333/8338 | HIGH width us min/avg/max 334/342/350 | raw 246, chatter 2[0m
+[0;32mI (40234) fanphase: ZC: 120 Hz | period us min/avg/max 8330/8333/8337 | HIGH width us min/avg/max 335/342/349 | raw 244, chatter 3[0m
+[0;33mW (40744) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (40754) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (40774) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (40784) max31865: CS 12: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (40884) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (40904) pelletpirate: RTD: grill=0.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (41234) fanphase: ZC: 120 Hz | period us min/avg/max 8330/8333/8337 | HIGH width us min/avg/max 335/342/349 | raw 247, chatter 2[0m
+[0;32mI (42234) fanphase: ZC: 120 Hz | period us min/avg/max 8330/8333/8337 | HIGH width us min/avg/max 334/342/349 | raw 248, chatter 6[0m
+[0;33mW (42904) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (42924) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (42984) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (42994) max31865: CS 12: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (43014) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (43024) pelletpirate: RTD: grill=0.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (43234) fanphase: ZC: 120 Hz | period us min/avg/max 8322/8333/8347 | HIGH width us min/avg/max 326/341/349 | raw 247, chatter 4[0m
+[0;32mI (43374) combustion: heap internal free=52967 min=51543 largest=30720 dropped=0[0m
+[0;32mI (44234) fanphase: ZC: 120 Hz | period us min/avg/max 8328/8333/8337 | HIGH width us min/avg/max 334/342/352 | raw 246, chatter 5[0m
+[0;33mW (45064) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (45074) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (45094) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (45104) max31865: CS 12: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (45224) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (45234) fanphase: ZC: 119 Hz | period us min/avg/max 8330/8402/16666 | HIGH width us min/avg/max 336/412/8681 | raw 250, chatter 4[0m
+[0;32mI (45234) pelletpirate: RTD: grill=0.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (46234) fanphase: ZC: 120 Hz | period us min/avg/max 8328/8332/8337 | HIGH width us min/avg/max 335/342/350 | raw 244, chatter 3[0m
+[0;32mI (47234) fanphase: ZC: 120 Hz | period us min/avg/max 8326/8332/8340 | HIGH width us min/avg/max 332/341/348 | raw 242, chatter 1[0m
+[0;33mW (47244) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (47304) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (47314) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (47334) max31865: CS 12: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (47344) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (47464) pelletpirate: RTD: grill=0.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (48234) fanphase: ZC: 120 Hz | period us min/avg/max 8304/8332/8361 | HIGH width us min/avg/max 311/342/356 | raw 242, chatter 0[0m
+[0;32mI (48374) combustion: heap internal free=52967 min=51543 largest=30720 dropped=0[0m
+[0;32mI (49234) fanphase: ZC: 120 Hz | period us min/avg/max 8327/8331/8336 | HIGH width us min/avg/max 335/342/349 | raw 246, chatter 3[0m
+[0;33mW (49464) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (49544) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (49554) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (49574) max31865: CS 12: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (49584) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (49684) pelletpirate: RTD: grill=0.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (50234) fanphase: ZC: 120 Hz | period us min/avg/max 8323/8331/8341 | HIGH width us min/avg/max 327/342/357 | raw 243, chatter 1[0m
+[0;32mI (51234) fanphase: ZC: 120 Hz | period us min/avg/max 8328/8331/8335 | HIGH width us min/avg/max 334/342/388 | raw 245, chatter 3[0m
+[0;33mW (51784) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (51794) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (51814) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (51824) max31865: CS 12: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (51944) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (51954) pelletpirate: RTD: grill=0.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (52234) fanphase: ZC: 120 Hz | period us min/avg/max 8325/8331/8339 | HIGH width us min/avg/max 330/342/356 | raw 242, chatter 2[0m
+[0;32mI (53234) fanphase: ZC: 120 Hz | period us min/avg/max 8326/8331/8338 | HIGH width us min/avg/max 334/342/355 | raw 245, chatter 5[0m
+[0;32mI (53374) combustion: heap internal free=52967 min=51543 largest=30720 dropped=0[0m
+[0;33mW (53964) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (54024) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (54034) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (54054) max31865: CS 12: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (54064) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (54184) pelletpirate: RTD: grill=0.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (54234) fanphase: ZC: 120 Hz | period us min/avg/max 8324/8331/8340 | HIGH width us min/avg/max 330/342/357 | raw 245, chatter 2[0m
+[0;32mI (55234) fanphase: ZC: 120 Hz | period us min/avg/max 8312/8331/8352 | HIGH width us min/avg/max 315/342/357 | raw 245, chatter 2[0m
+[0;32mI (56234) fanphase: ZC: 120 Hz | period us min/avg/max 8324/8331/8339 | HIGH width us min/avg/max 332/343/370 | raw 244, chatter 4[0m
+[0;33mW (56244) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (56264) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (56274) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (56294) max31865: CS 12: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (56314) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (56344) pelletpirate: RTD: grill=0.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (57234) fanphase: ZC: 120 Hz | period us min/avg/max 8324/8331/8340 | HIGH width us min/avg/max 329/342/357 | raw 245, chatter 2[0m
+[0;32mI (57274) esp_netif_handlers: sta ip: 192.168.1.77, mask: 255.255.255.0, gw: 192.168.1.254[0m
+[0;32mI (57274) webui: WiFi connected: 192.168.1.77[0m
+[0;32mI (58234) fanphase: ZC: 120 Hz | period us min/avg/max 8324/8331/8338 | HIGH width us min/avg/max 333/342/350 | raw 246, chatter 1[0m
+[0;33mW (58354) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (58364) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (58374) combustion: heap internal free=52831 min=51543 largest=30720 dropped=0[0m
+[0;33mW (58384) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (58394) max31865: CS 12: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (58494) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (58514) pelletpirate: RTD: grill=0.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (59234) fanphase: ZC: 120 Hz | period us min/avg/max 8328/8331/8336 | HIGH width us min/avg/max 335/343/350 | raw 243, chatter 1[0m
+[0;32mI (60234) fanphase: ZC: 120 Hz | period us min/avg/max 8327/8331/8335 | HIGH width us min/avg/max 335/342/395 | raw 246, chatter 5[0m
+[0;33mW (60514) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (60534) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (60594) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (60604) max31865: CS 12: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (60624) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (60634) pelletpirate: RTD: grill=0.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (61234) fanphase: ZC: 120 Hz | period us min/avg/max 8325/8331/8335 | HIGH width us min/avg/max 333/342/351 | raw 242, chatter 1[0m
+[0;32mI (62234) fanphase: ZC: 120 Hz | period us min/avg/max 8327/8331/8335 | HIGH width us min/avg/max 334/342/350 | raw 244, chatter 2[0m
+[0;33mW (62674) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (62684) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (62704) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (62714) max31865: CS 12: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (62834) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (62844) pelletpirate: RTD: grill=0.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (63234) fanphase: ZC: 120 Hz | period us min/avg/max 8328/8331/8335 | HIGH width us min/avg/max 334/342/349 | raw 244, chatter 1[0m
+[0;32mI (63374) combustion: heap internal free=52967 min=51543 largest=30720 dropped=0[0m
+[0;32mI (64234) fanphase: ZC: 120 Hz | period us min/avg/max 8322/8331/8340 | HIGH width us min/avg/max 331/341/349 | raw 244, chatter 4[0m
+[0;33mW (64844) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (64854) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (64914) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (64924) max31865: CS 12: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (64944) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (64954) pelletpirate: RTD: grill=0.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (65234) fanphase: ZC: 120 Hz | period us min/avg/max 8327/8331/8336 | HIGH width us min/avg/max 333/342/350 | raw 247, chatter 3[0m
+[0;32mI (66234) fanphase: ZC: 121 Hz | period us min/avg/max 8327/8331/8335 | HIGH width us min/avg/max 334/342/349 | raw 249, chatter 3[0m
+[0;33mW (66994) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (67004) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (67024) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (67034) max31865: CS 12: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (67094) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (67154) pelletpirate: RTD: grill=0.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (67234) fanphase: ZC: 120 Hz | period us min/avg/max 8316/8331/8346 | HIGH width us min/avg/max 323/342/351 | raw 245, chatter 3[0m
+[0;32mI (68234) fanphase: ZC: 120 Hz | period us min/avg/max 8328/8331/8336 | HIGH width us min/avg/max 334/342/349 | raw 244, chatter 3[0m
+[0;32mI (68374) combustion: heap internal free=52791 min=51543 largest=30720 dropped=0[0m
+[0;33mW (69154) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (69174) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (69204) webui: free heap: 8253112 bytes (min ever 8225320)[0m
+[0;32mI (69234) fanphase: ZC: 120 Hz | period us min/avg/max 8328/8331/8336 | HIGH width us min/avg/max 333/342/350 | raw 242, chatter 1[0m
+[0;33mW (69234) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (69244) max31865: CS 12: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (69264) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (69274) pelletpirate: RTD: grill=0.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (70234) fanphase: ZC: 120 Hz | period us min/avg/max 8328/8331/8336 | HIGH width us min/avg/max 333/343/390 | raw 245, chatter 3[0m
+[0;32mI (71234) fanphase: ZC: 120 Hz | period us min/avg/max 8328/8331/8336 | HIGH width us min/avg/max 335/342/349 | raw 243, chatter 2[0m
+[0;33mW (71284) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (71314) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (71324) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (71344) max31865: CS 12: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (71354) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (71474) pelletpirate: RTD: grill=0.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (72234) fanphase: ZC: 120 Hz | period us min/avg/max 8328/8332/8336 | HIGH width us min/avg/max 334/342/350 | raw 248, chatter 7[0m
+[0;32mI (73234) fanphase: ZC: 120 Hz | period us min/avg/max 8301/8332/8363 | HIGH width us min/avg/max 309/342/350 | raw 244, chatter 2[0m
+[0;32mI (73374) combustion: heap internal free=52791 min=51543 largest=30720 dropped=0[0m
+[0;33mW (73474) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (73494) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (73554) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (73564) max31865: CS 12: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (73584) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (73594) pelletpirate: RTD: grill=0.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (74234) fanphase: ZC: 120 Hz | period us min/avg/max 8328/8332/8337 | HIGH width us min/avg/max 333/342/360 | raw 242, chatter 1[0m
+[0;32mI (75234) fanphase: ZC: 120 Hz | period us min/avg/max 8328/8332/8337 | HIGH width us min/avg/max 334/343/350 | raw 247, chatter 6[0m
