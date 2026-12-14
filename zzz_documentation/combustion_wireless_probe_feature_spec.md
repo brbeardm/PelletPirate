@@ -290,17 +290,23 @@ rehearsal before integration** (§9 rung 1).
    app; heap crisis found+fixed (LVGL pool → PSRAM via ui/linker.lf + BLE
    trims = 85KB reclaimed, steady 52KB free); **~11h WiFi+scan soak clean**
    (heap flat 51.4/49.1KB min, dropped=0, zero WiFi drops).
-2. **grill_state extension + web UI**: NUM_MEAT_PROBES→8, source/online model,
-   **discovery/admission per §3** (one-tap Activate on web PROBES tab, sticky
-   W numbers in NVS, ghost-beacon filter), scanner feeds wireless slots,
-   unified lifecycle + staleness engine (§4), **dynamic roster on web COOK**
-   (wired cards presence-gated, wireless-first sort). *(Web prerequisites
-   already landed: tabs `181485c`, expanded cards `33a192b`.)*
-3. **LCD + cooklog + alerts**: LCD dynamic-roster dashboard rework, LCD
-   admission/probe menu, CSV columns (§6), JOINED/LOST/BATT events, Pushover
-   staleness/battery.
-4. **PID Control Source + fallback** (§5) — only after rungs 1–3 have produced
-   real-cook link-quality data (the CSVs are the safety case).
+2. ✅ **grill_state extension + web UI** — **CODED 2026-12-14** (`b439fea`):
+   NUM_MEAT_PROBES→8, §3 admission (one-tap Activate, sticky W numbers in
+   NVS + reservation on Forget, ghost filter = direct-ad-required), unified
+   lifecycle + staleness engine (§4), dynamic roster on web COOK
+   (wireless-first, jack-true P labels), /api/wireless + /api/pid-source.
+3. ✅ **LCD + cooklog + alerts** — **CODED 2026-12-14** (`b439fea` +
+   `f80fa47`, v5.2.0): card-grid dashboard w/ paging, ui_wireless admission
+   screen, 8-slot set-probes tabs, 8-series graphs, CSV w/a columns +
+   JOINED/LOST/BATT events, Pushover lost/battery/PID-fallback pushes.
+4. ✅ **PID Control Source + fallback** (§5) — **CODED 2026-12-14**: setting
+   ships defaulting to Grill RTD (web select + LCD Settings row, Off-only),
+   instant copper fallback + red alarm + Pushover on stale link, manual
+   re-select required; safety chain pinned to grill_rtd_temp in actuator.
+   **Datasheet gate CLEARED: Gen 2 ambient peak limit = 900°F (482°C),
+   continuous 750°F — vs our 499°F max target, no clamp needed.** The
+   original intent stands: don't hand PID to wireless on a high-stakes cook
+   until the §6 CSVs show solid link quality — the DEFAULT stays wired.
 5. **Later / separate spec**: prediction ETA via GATT to the Display (msg 0x45);
    could augment or replace our EST for wireless probes. Instant-read surfacing.
    Log download. Gauge/Booster support if ever purchased.
