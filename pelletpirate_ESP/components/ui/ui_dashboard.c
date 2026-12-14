@@ -1,8 +1,21 @@
-// In Cook Dashboard — matches dashboard.png mockup
+// In Cook Dashboard — dynamic probe roster (spec §7, locked 2026-12-12,
+// roster model revised 2026-12-14).
 //
-// Nav mode: rotate moves focus between Target and Main
-// Click Target: shows "< -5°  225°F  +5° >" adjustment display
-// Each probe has ET/EST progress bar below it
+// Layout: top status block (MODE / PELLETS / FAN-AUG-IGN pills), one-line
+// hero (big grill temp → target, follows the PID source), then a 2×3 grid
+// of probe CARDS filled by the active roster — wireless first (W order),
+// then wired (jack order). No static "not set" rows: a card exists because
+// its probe is reporting or configured. A configured probe that goes dark
+// grays out (the LOST alarm rings elsewhere) — it never silently vanishes.
+//
+// Card anatomy (3-row telegram — the web gets the expanded version):
+//   row 1: "W1 Brisket"            (label + meat; RSSI/batt glyphs right)
+//   row 2: "163°→203°  ET 2:40"    (current → target → est)
+//   row 3: "120° Whiskey Shot"     (action alarm temp + name, red)
+//
+// Nav: rotate = Target → cards → Main. More than 6 active probes pages the
+// grid as focus walks past the edge (never auto-cycles). Click a card to
+// configure that probe; click Target to adjust; long-press = Main.
 
 #include "ui_dashboard.h"
 #include "ui_main_menu.h"
@@ -18,37 +31,50 @@
 
 static const char *TAG = "ui_dash";
 
+#define CARDS_ON_SCREEN 6
+#define CARD_W 154
+#define CARD_H 88
+#define CARD_X0 4
+#define CARD_Y0 118
+#define CARD_XPITCH 158
+#define CARD_YPITCH 94
+
 static lv_obj_t *s_screen;
 static lv_obj_t *s_lbl_mode;
 static lv_obj_t *s_lbl_pellets;
 static lv_obj_t *s_lbl_act[3];      // FAN/AUG/IGN status, top-right
+static lv_obj_t *s_hero;            // focus target for grill-target adjust
 static lv_obj_t *s_lbl_current;
 static lv_obj_t *s_lbl_target;
 static lv_obj_t *s_lbl_adjust;
-static lv_obj_t *s_lbl_next_goal;   // "Next: P2 0:45", bottom-right
-static lv_obj_t *s_lbl_cook_start;  // "Start 7/17 11:19 AM", bottom-right
+static lv_obj_t *s_lbl_page;        // "1/2" when the roster overflows
+static lv_obj_t *s_lbl_noprobes;
+static lv_obj_t *s_lbl_next_goal;
+static lv_obj_t *s_lbl_cook_start;
 static lv_obj_t *s_btn_main;
 
 typedef struct {
+    lv_obj_t *card;
     lv_obj_t *lbl_name;
-    lv_obj_t *lbl_temp;
-    lv_obj_t *lbl_alarm;
-    lv_obj_t *lbl_goal;
-    lv_obj_t *bar;          // progress bar (green=ET, gray=remaining)
-    lv_obj_t *lbl_et;       // "ET: H:MM" overlaid on green portion
-    lv_obj_t *lbl_est;      // "EST: H:MM" overlaid on gray portion
-} probe_row_t;
+    lv_obj_t *lbl_glyph;    // wireless: signal/battery, right of row 1
+    lv_obj_t *lbl_temps;    // row 2
+    lv_obj_t *lbl_alarm;    // row 3
+} probe_card_t;
 
-static probe_row_t s_probes[NUM_MEAT_PROBES];
+static probe_card_t s_cards[CARDS_ON_SCREEN];
 
-// Focus order: 0 = target, 1-4 = probe rows, 5 = Main
-enum { DASH_FOCUS_TARGET = 0, DASH_FOCUS_P1 = 1, DASH_FOCUS_MAIN = 5, DASH_FOCUS_COUNT = 6 };
+// Focus walk: 0 = target hero, 1..roster_count = cards, last = Main
+#define DASH_FOCUS_TARGET 0
 typedef enum { DASH_MODE_NAV, DASH_MODE_ADJUST } dash_mode_t;
 
 static int s_focus;
 static dash_mode_t s_mode;
 static int s_adj_target;
 static lv_timer_t *s_enc_timer = NULL;
+
+// Active roster snapshot (slot indices), rebuilt each update
+static int s_roster[NUM_MEAT_PROBES];
+static int s_roster_count;
 
 static void go_main_direct(void)
 {
@@ -57,6 +83,22 @@ static void go_main_direct(void)
     s_screen = NULL;
     lv_obj_t *menu = ui_main_menu_create();
     ui_load_screen(menu);
+}
+
+static void open_probe_setup(int slot)
+{
+    if (s_enc_timer) { lv_timer_delete(s_enc_timer); s_enc_timer = NULL; }
+    ui_encoder_set_direct(false);
+    s_screen = NULL;
+    ui_load_screen(ui_set_probes_create_for(slot));
+}
+
+static int focus_main_index(void) { return s_roster_count + 1; }
+static int cur_page(void)
+{
+    if (s_focus >= 1 && s_focus <= s_roster_count)
+        return (s_focus - 1) / CARDS_ON_SCREEN;
+    return 0;
 }
 
 static void update_adjust_display(void)
@@ -69,45 +111,36 @@ static void update_adjust_display(void)
 static void update_focus_visual(void)
 {
     if (s_mode == DASH_MODE_ADJUST) {
+        lv_obj_add_flag(s_lbl_current, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(s_lbl_target, LV_OBJ_FLAG_HIDDEN);
         lv_obj_clear_flag(s_lbl_adjust, LV_OBJ_FLAG_HIDDEN);
         update_adjust_display();
         lv_obj_set_style_bg_color(s_btn_main, lv_color_hex(0x000000), 0);
-        for (int i = 0; i < NUM_MEAT_PROBES; i++)
-            lv_obj_set_style_border_opa(s_probes[i].lbl_name, LV_OPA_TRANSP, 0);
+        for (int i = 0; i < CARDS_ON_SCREEN; i++)
+            lv_obj_set_style_border_color(s_cards[i].card, lv_color_hex(0x333333), 0);
         return;
     }
 
+    lv_obj_clear_flag(s_lbl_current, LV_OBJ_FLAG_HIDDEN);
     lv_obj_clear_flag(s_lbl_target, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(s_lbl_adjust, LV_OBJ_FLAG_HIDDEN);
 
-    // Target
-    if (s_focus == DASH_FOCUS_TARGET) {
-        lv_obj_set_style_text_color(s_lbl_target, UI_COLOR_ACCENT, 0);
-        lv_obj_set_style_border_width(s_lbl_target, 2, 0);
-        lv_obj_set_style_border_color(s_lbl_target, UI_COLOR_ACCENT, 0);
-        lv_obj_set_style_border_opa(s_lbl_target, LV_OPA_COVER, 0);
-    } else {
-        lv_obj_set_style_border_opa(s_lbl_target, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_opa(s_hero,
+        s_focus == DASH_FOCUS_TARGET ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+
+    // Card borders carry both focus and alarm/offline state; the alarm
+    // part is painted in ui_dashboard_update — here only focus overrides
+    // (focus = accent, thick).
+    int page = cur_page();
+    for (int i = 0; i < CARDS_ON_SCREEN; i++) {
+        int fidx = page * CARDS_ON_SCREEN + i + 1;   // focus index of card i
+        bool f = (s_focus == fidx && fidx <= s_roster_count);
+        lv_obj_set_style_border_width(s_cards[i].card, f ? 3 : 1, 0);
+        if (f) lv_obj_set_style_border_color(s_cards[i].card, UI_COLOR_ACCENT, 0);
     }
 
-    // Probe rows (focus = orange border on the name label)
-    for (int i = 0; i < NUM_MEAT_PROBES; i++) {
-        bool f = (s_focus == DASH_FOCUS_P1 + i);
-        lv_obj_set_style_border_opa(s_probes[i].lbl_name, f ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
-    }
-
-    // Main button
     lv_obj_set_style_bg_color(s_btn_main,
-        s_focus == DASH_FOCUS_MAIN ? UI_COLOR_ACCENT : lv_color_hex(0x000000), 0);
-}
-
-static void open_probe_setup(int probe_idx)
-{
-    if (s_enc_timer) { lv_timer_delete(s_enc_timer); s_enc_timer = NULL; }
-    ui_encoder_set_direct(false);
-    s_screen = NULL;
-    ui_load_screen(ui_set_probes_create_for(probe_idx));
+        s_focus == focus_main_index() ? UI_COLOR_ACCENT : lv_color_hex(0x000000), 0);
 }
 
 static void dash_encoder_timer_cb(lv_timer_t *timer)
@@ -122,17 +155,19 @@ static void dash_encoder_timer_cb(lv_timer_t *timer)
 
     if (s_mode == DASH_MODE_NAV) {
         if (diff != 0) {
+            int prev_page = cur_page();
             s_focus += (diff > 0) ? 1 : -1;
             if (s_focus < 0) s_focus = 0;
-            if (s_focus >= DASH_FOCUS_COUNT) s_focus = DASH_FOCUS_COUNT - 1;
+            if (s_focus > focus_main_index()) s_focus = focus_main_index();
+            if (cur_page() != prev_page) ui_dashboard_update();  // page flip
             update_focus_visual();
         }
         if (btn == ENCODER_BTN_SHORT) {
             if (s_focus == DASH_FOCUS_TARGET) {
                 s_mode = DASH_MODE_ADJUST;
                 update_focus_visual();
-            } else if (s_focus >= DASH_FOCUS_P1 && s_focus < DASH_FOCUS_MAIN) {
-                open_probe_setup(s_focus - DASH_FOCUS_P1); return;
+            } else if (s_focus >= 1 && s_focus <= s_roster_count) {
+                open_probe_setup(s_roster[s_focus - 1]); return;
             } else {
                 go_main_direct(); return;
             }
@@ -151,18 +186,10 @@ static void dash_encoder_timer_cb(lv_timer_t *timer)
             grill_state_save_to_nvs();
             grill_state_unlock();
             s_mode = DASH_MODE_NAV;
-            char buf[16];
-            snprintf(buf, sizeof(buf), "%d\xC2\xB0""F", s_adj_target);
-            lv_label_set_text(s_lbl_target, buf);
             update_focus_visual();
         }
     }
     if (btn == ENCODER_BTN_LONG) go_main_direct();
-}
-
-static void format_time(char *buf, int bufsize, int minutes)
-{
-    snprintf(buf, bufsize, "%d:%02d", minutes / 60, minutes % 60);
 }
 
 lv_obj_t *ui_dashboard_create(void)
@@ -180,12 +207,11 @@ lv_obj_t *ui_dashboard_create(void)
 
     s_mode = DASH_MODE_NAV;
     s_focus = DASH_FOCUS_TARGET;
+    s_roster_count = 0;
 
     int y = 2;
 
-    // Top block: MODE and PELLETS as title-over-value stacks (inline
-    // "Mode: Super Smoke" and "Pellets: 100%" overlapped on one row);
-    // the FAN/AUG/IGN pills keep their original single-row spot.
+    // Top block: MODE / PELLETS titles + FAN/AUG/IGN pills (unchanged)
     lv_obj_t *title = lv_label_create(s_screen);
     lv_label_set_text(title, "MODE");
     lv_obj_set_style_text_font(title, &lv_font_montserrat_14, 0);
@@ -198,7 +224,6 @@ lv_obj_t *ui_dashboard_create(void)
     lv_obj_set_style_text_color(title, UI_COLOR_TEXT_DIM, 0);
     lv_obj_align(title, LV_ALIGN_TOP_RIGHT, -8 - 3 * 46, y);
 
-    // Actuator status, right-aligned: FAN AUG IGN, colored when on
     static const char *act_names[3] = { "FAN", "AUG", "IGN" };
     for (int i = 0; i < 3; i++) {
         s_lbl_act[i] = lv_label_create(s_screen);
@@ -209,7 +234,6 @@ lv_obj_t *ui_dashboard_create(void)
     }
     y += 16;
 
-    // Values under their titles ("Shutdown 14:58" fits beside "100%")
     s_lbl_mode = lv_label_create(s_screen);
     lv_obj_set_style_text_font(s_lbl_mode, &lv_font_montserrat_16, 0);
     lv_obj_set_style_text_color(s_lbl_mode, UI_COLOR_ACCENT, 0);
@@ -220,115 +244,100 @@ lv_obj_t *ui_dashboard_create(void)
     lv_obj_set_style_text_color(s_lbl_pellets, UI_COLOR_TEXT_DIM, 0);
     lv_label_set_text(s_lbl_pellets, "");
     lv_obj_align(s_lbl_pellets, LV_ALIGN_TOP_RIGHT, -8 - 3 * 46, y);
-    y += 20;
+    y += 24;
 
-    // CURRENT
-    lv_obj_t *lbl = lv_label_create(s_screen);
-    lv_label_set_text(lbl, "CURRENT");
-    lv_obj_set_style_text_font(lbl, &lv_font_montserrat_14, 0);
-    lv_obj_set_style_text_color(lbl, UI_COLOR_TEXT_DIM, 0);
-    lv_obj_align(lbl, LV_ALIGN_TOP_MID, 0, y);
-    y += 14;
+    // Hero: one line — big current temp → target. Whole line is the focus
+    // target for grill-target adjustment.
+    s_hero = lv_obj_create(s_screen);
+    lv_obj_remove_style_all(s_hero);
+    lv_obj_set_size(s_hero, 304, 66);
+    lv_obj_set_pos(s_hero, 8, y);
+    lv_obj_set_style_radius(s_hero, 6, 0);
+    lv_obj_set_style_border_width(s_hero, 2, 0);
+    lv_obj_set_style_border_color(s_hero, UI_COLOR_ACCENT, 0);
+    lv_obj_set_style_border_opa(s_hero, LV_OPA_TRANSP, 0);
+    lv_obj_clear_flag(s_hero, LV_OBJ_FLAG_SCROLLABLE);
 
-    s_lbl_current = lv_label_create(s_screen);
+    s_lbl_current = lv_label_create(s_hero);
     lv_obj_set_style_text_font(s_lbl_current, &lv_font_montserrat_48, 0);
     lv_obj_set_style_text_color(s_lbl_current, lv_color_hex(0xFFFFFF), 0);
-    lv_obj_align(s_lbl_current, LV_ALIGN_TOP_MID, 0, y);
-    y += 48;
+    lv_obj_align(s_lbl_current, LV_ALIGN_LEFT_MID, 10, 0);
+    lv_label_set_text(s_lbl_current, "--");
 
-    // TARGET
-    lbl = lv_label_create(s_screen);
-    lv_label_set_text(lbl, "TARGET");
-    lv_obj_set_style_text_font(lbl, &lv_font_montserrat_14, 0);
-    lv_obj_set_style_text_color(lbl, UI_COLOR_TEXT_DIM, 0);
-    lv_obj_align(lbl, LV_ALIGN_TOP_MID, 0, y);
-    y += 14;
-
-    s_lbl_target = lv_label_create(s_screen);
+    s_lbl_target = lv_label_create(s_hero);
     lv_obj_set_style_text_font(s_lbl_target, &lv_font_montserrat_28, 0);
     lv_obj_set_style_text_color(s_lbl_target, UI_COLOR_ACCENT, 0);
-    lv_obj_set_style_pad_left(s_lbl_target, 8, 0);
-    lv_obj_set_style_pad_right(s_lbl_target, 8, 0);
-    lv_obj_set_style_pad_top(s_lbl_target, 2, 0);
-    lv_obj_set_style_pad_bottom(s_lbl_target, 2, 0);
-    lv_obj_set_style_radius(s_lbl_target, 4, 0);
-    // Fully determine the border styles up front: the app is themeless,
-    // and a border rendered before update_focus_visual() assigns a color
-    // draws in an undefined (purple-ish) default.
-    lv_obj_set_style_border_width(s_lbl_target, 2, 0);
-    lv_obj_set_style_border_color(s_lbl_target, UI_COLOR_ACCENT, 0);
-    lv_obj_set_style_border_opa(s_lbl_target, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_outline_width(s_lbl_target, 0, 0);
-    lv_obj_align(s_lbl_target, LV_ALIGN_TOP_MID, 0, y);
+    lv_obj_align(s_lbl_target, LV_ALIGN_RIGHT_MID, -10, 2);
+    lv_label_set_text(s_lbl_target, "");
 
-    s_lbl_adjust = lv_label_create(s_screen);
+    s_lbl_adjust = lv_label_create(s_hero);
     lv_obj_set_style_text_font(s_lbl_adjust, &lv_font_montserrat_24, 0);
     lv_obj_set_style_text_color(s_lbl_adjust, UI_COLOR_GREEN, 0);
-    lv_obj_align(s_lbl_adjust, LV_ALIGN_TOP_MID, 0, y);
+    lv_obj_center(s_lbl_adjust);
     lv_obj_add_flag(s_lbl_adjust, LV_OBJ_FLAG_HIDDEN);
 
-    y += 44;
+    // 2×3 probe card grid
+    for (int i = 0; i < CARDS_ON_SCREEN; i++) {
+        int cx = CARD_X0 + (i % 2) * CARD_XPITCH;
+        int cy = CARD_Y0 + (i / 2) * CARD_YPITCH;
 
-    // Probe rows with ET/EST bars — bold fonts for distance readability
-    for (int i = 0; i < NUM_MEAT_PROBES; i++) {
-        // Row 1: name + temp (BOLD — montserrat_24). Name label doubles as
-        // the focus target for click-to-configure (orange border when focused).
-        s_probes[i].lbl_name = lv_label_create(s_screen);
-        lv_obj_set_style_text_font(s_probes[i].lbl_name, &lv_font_montserrat_24, 0);
-        lv_obj_set_style_text_color(s_probes[i].lbl_name, lv_color_hex(0xFFFFFF), 0);
-        lv_obj_set_style_border_width(s_probes[i].lbl_name, 2, 0);
-        lv_obj_set_style_border_color(s_probes[i].lbl_name, UI_COLOR_ACCENT, 0);
-        lv_obj_set_style_border_opa(s_probes[i].lbl_name, LV_OPA_TRANSP, 0);
-        lv_obj_set_style_radius(s_probes[i].lbl_name, 4, 0);
-        lv_obj_set_style_pad_left(s_probes[i].lbl_name, 3, 0);
-        lv_obj_set_style_pad_right(s_probes[i].lbl_name, 3, 0);
-        lv_obj_set_pos(s_probes[i].lbl_name, 4, y);
+        s_cards[i].card = lv_obj_create(s_screen);
+        lv_obj_remove_style_all(s_cards[i].card);
+        lv_obj_set_size(s_cards[i].card, CARD_W, CARD_H);
+        lv_obj_set_pos(s_cards[i].card, cx, cy);
+        lv_obj_set_style_radius(s_cards[i].card, 6, 0);
+        lv_obj_set_style_border_width(s_cards[i].card, 1, 0);
+        lv_obj_set_style_border_color(s_cards[i].card, lv_color_hex(0x333333), 0);
+        lv_obj_set_style_bg_color(s_cards[i].card, lv_color_hex(0x000000), 0);
+        lv_obj_set_style_bg_opa(s_cards[i].card, LV_OPA_COVER, 0);
+        lv_obj_set_style_pad_left(s_cards[i].card, 6, 0);
+        lv_obj_set_style_pad_right(s_cards[i].card, 6, 0);
+        lv_obj_clear_flag(s_cards[i].card, LV_OBJ_FLAG_SCROLLABLE);
 
-        s_probes[i].lbl_temp = lv_label_create(s_screen);
-        lv_obj_set_style_text_font(s_probes[i].lbl_temp, &lv_font_montserrat_24, 0);
-        lv_obj_set_style_text_color(s_probes[i].lbl_temp, lv_color_hex(0xFFFFFF), 0);
-        lv_obj_set_pos(s_probes[i].lbl_temp, 230, y);
-        y += 26;
+        s_cards[i].lbl_name = lv_label_create(s_cards[i].card);
+        lv_obj_set_style_text_font(s_cards[i].lbl_name, &lv_font_montserrat_16, 0);
+        lv_obj_set_style_text_color(s_cards[i].lbl_name, lv_color_hex(0xFFFFFF), 0);
+        lv_label_set_long_mode(s_cards[i].lbl_name, LV_LABEL_LONG_CLIP);
+        lv_obj_set_width(s_cards[i].lbl_name, 108);
+        lv_obj_set_pos(s_cards[i].lbl_name, 0, 6);
 
-        // Row 2: alarm (red) + goal (green) — no labels, color-coded
-        s_probes[i].lbl_alarm = lv_label_create(s_screen);
-        lv_obj_set_style_text_font(s_probes[i].lbl_alarm, &lv_font_montserrat_20, 0);
-        lv_obj_set_style_text_color(s_probes[i].lbl_alarm, UI_COLOR_RED, 0);
-        lv_obj_set_pos(s_probes[i].lbl_alarm, 8, y);
+        s_cards[i].lbl_glyph = lv_label_create(s_cards[i].card);
+        lv_obj_set_style_text_font(s_cards[i].lbl_glyph, &lv_font_montserrat_14, 0);
+        lv_obj_set_style_text_color(s_cards[i].lbl_glyph, UI_COLOR_TEXT_DIM, 0);
+        lv_obj_align(s_cards[i].lbl_glyph, LV_ALIGN_TOP_RIGHT, 0, 7);
+        lv_label_set_text(s_cards[i].lbl_glyph, "");
 
-        s_probes[i].lbl_goal = lv_label_create(s_screen);
-        lv_obj_set_style_text_font(s_probes[i].lbl_goal, &lv_font_montserrat_20, 0);
-        lv_obj_set_style_text_color(s_probes[i].lbl_goal, UI_COLOR_GREEN, 0);
-        lv_obj_set_pos(s_probes[i].lbl_goal, 230, y);
-        y += 21;
+        s_cards[i].lbl_temps = lv_label_create(s_cards[i].card);
+        lv_obj_set_style_text_font(s_cards[i].lbl_temps, &lv_font_montserrat_20, 0);
+        lv_obj_set_style_text_color(s_cards[i].lbl_temps, lv_color_hex(0xFFFFFF), 0);
+        lv_label_set_long_mode(s_cards[i].lbl_temps, LV_LABEL_LONG_CLIP);
+        lv_obj_set_width(s_cards[i].lbl_temps, 142);
+        lv_obj_set_pos(s_cards[i].lbl_temps, 0, 32);
 
-        // Row 3: ET/EST progress bar with text overlays
-        s_probes[i].bar = lv_bar_create(s_screen);
-        lv_obj_set_size(s_probes[i].bar, 304, 20);
-        lv_obj_set_pos(s_probes[i].bar, 8, y);
-        lv_bar_set_range(s_probes[i].bar, 0, 100);
-        lv_bar_set_value(s_probes[i].bar, 50, LV_ANIM_OFF);
-        lv_obj_set_style_bg_color(s_probes[i].bar, UI_COLOR_TEXT_DIM, LV_PART_MAIN);
-        lv_obj_set_style_bg_opa(s_probes[i].bar, LV_OPA_COVER, LV_PART_MAIN);
-        lv_obj_set_style_bg_color(s_probes[i].bar, UI_COLOR_GREEN, LV_PART_INDICATOR);
-        lv_obj_set_style_bg_opa(s_probes[i].bar, LV_OPA_COVER, LV_PART_INDICATOR);
-        lv_obj_set_style_radius(s_probes[i].bar, 2, LV_PART_MAIN);
-        lv_obj_set_style_radius(s_probes[i].bar, 2, LV_PART_INDICATOR);
+        s_cards[i].lbl_alarm = lv_label_create(s_cards[i].card);
+        lv_obj_set_style_text_font(s_cards[i].lbl_alarm, &lv_font_montserrat_14, 0);
+        lv_obj_set_style_text_color(s_cards[i].lbl_alarm, UI_COLOR_RED, 0);
+        lv_label_set_long_mode(s_cards[i].lbl_alarm, LV_LABEL_LONG_CLIP);
+        lv_obj_set_width(s_cards[i].lbl_alarm, 142);
+        lv_obj_set_pos(s_cards[i].lbl_alarm, 0, 62);
 
-        // ET label on left (over green — black text for contrast)
-        s_probes[i].lbl_et = lv_label_create(s_screen);
-        lv_obj_set_style_text_font(s_probes[i].lbl_et, &lv_font_montserrat_16, 0);
-        lv_obj_set_style_text_color(s_probes[i].lbl_et, lv_color_hex(0x000000), 0);
-        lv_obj_set_pos(s_probes[i].lbl_et, 12, y + 1);
-
-        // EST label on right (over gray — black text for contrast)
-        s_probes[i].lbl_est = lv_label_create(s_screen);
-        lv_obj_set_style_text_font(s_probes[i].lbl_est, &lv_font_montserrat_16, 0);
-        lv_obj_set_style_text_color(s_probes[i].lbl_est, lv_color_hex(0x000000), 0);
-        lv_obj_set_pos(s_probes[i].lbl_est, 200, y + 1);
-
-        y += 23;
+        lv_obj_add_flag(s_cards[i].card, LV_OBJ_FLAG_HIDDEN);
     }
+
+    s_lbl_noprobes = lv_label_create(s_screen);
+    lv_label_set_text(s_lbl_noprobes,
+                      "No probes active\nPlug one in or wake a wireless probe");
+    lv_obj_set_style_text_font(s_lbl_noprobes, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(s_lbl_noprobes, UI_COLOR_TEXT_DIM, 0);
+    lv_obj_set_style_text_align(s_lbl_noprobes, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_align(s_lbl_noprobes, LV_ALIGN_TOP_MID, 0, CARD_Y0 + 60);
+    lv_obj_add_flag(s_lbl_noprobes, LV_OBJ_FLAG_HIDDEN);
+
+    s_lbl_page = lv_label_create(s_screen);
+    lv_obj_set_style_text_font(s_lbl_page, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(s_lbl_page, UI_COLOR_TEXT_DIM, 0);
+    lv_obj_align(s_lbl_page, LV_ALIGN_BOTTOM_MID, 0, -26);
+    lv_label_set_text(s_lbl_page, "");
 
     // Main button
     lv_group_t *g = lv_group_get_default();
@@ -373,6 +382,11 @@ lv_obj_t *ui_dashboard_create(void)
     return s_screen;
 }
 
+static void format_time(char *buf, int bufsize, int minutes)
+{
+    snprintf(buf, bufsize, "%d:%02d", minutes / 60, minutes % 60);
+}
+
 void ui_dashboard_update(void)
 {
     if (!s_screen) return;
@@ -380,8 +394,7 @@ void ui_dashboard_update(void)
     grill_state_lock();
     grill_state_t *gs = grill_state_get();
 
-    // Mode value; during Shutdown append the burn-off countdown so the
-    // 15-minute fan-only phase visibly counts down ("Shutdown 14:58")
+    // Mode value; during Shutdown append the burn-off countdown
     if (gs->mode == GRILL_MODE_SHUTDOWN) {
         int rem = SHUTDOWN_BURNOFF_SEC -
                   (int)((uint32_t)(esp_timer_get_time() / 1000000ULL) -
@@ -405,108 +418,159 @@ void ui_dashboard_update(void)
     }
     lv_obj_align(s_lbl_pellets, LV_ALIGN_TOP_RIGHT, -8 - 3 * 46, 18);
 
-    char buf[48];
+    char buf[64];
 
-    // Actuator pills: green = running (igniter red), dim = off (item 2)
+    // Actuator pills: green = running (igniter red), dim = off
     lv_obj_set_style_text_color(s_lbl_act[0],
         gs->fan_on ? UI_COLOR_GREEN : UI_COLOR_TEXT_DIM, 0);
     lv_obj_set_style_text_color(s_lbl_act[1],
         gs->auger_on ? UI_COLOR_GREEN : UI_COLOR_TEXT_DIM, 0);
     lv_obj_set_style_text_color(s_lbl_act[2],
         gs->igniter_on ? UI_COLOR_RED : UI_COLOR_TEXT_DIM, 0);
-    snprintf(buf, sizeof(buf), "%d\xC2\xB0""F", (int)gs->grill_temp);
-    lv_label_set_text(s_lbl_current, buf);
 
+    snprintf(buf, sizeof(buf), "%d\xC2\xB0", (int)gs->grill_temp);
+    lv_label_set_text(s_lbl_current, buf);
     if (s_mode != DASH_MODE_ADJUST) {
         s_adj_target = gs->grill_target;
-        snprintf(buf, sizeof(buf), "%d\xC2\xB0""F", gs->grill_target);
+        snprintf(buf, sizeof(buf), "\xE2\x86\x92 %d\xC2\xB0""F", gs->grill_target);
         lv_label_set_text(s_lbl_target, buf);
     }
 
-    int elapsed = grill_state_get_elapsed_minutes();
-
-    for (int i = 0; i < NUM_MEAT_PROBES; i++) {
-        // 0.0F is the no-probe/fault convention, so a nonzero reading means
-        // an RTD is physically in the jack — show its temp whether or not a
-        // cook is set up on it. Goal/ET/EST/progress stay cook-gated below.
-        bool plugged = gs->probes[i].current_temp > 0.0f;
-        if (gs->probes[i].enabled || plugged) {
-            const char *food = gs->probes[i].food_type[0] ? gs->probes[i].food_type : "Probe";
-            lv_label_set_text_fmt(s_probes[i].lbl_name, "%d %s", i + 1, food);
-            snprintf(buf, sizeof(buf), "%d\xC2\xB0""F", (int)gs->probes[i].current_temp);
-            lv_label_set_text(s_probes[i].lbl_temp, buf);
-
-            if (gs->probes[i].alarm_temp > 0) {
-                snprintf(buf, sizeof(buf), "%d\xC2\xB0""F:%s",
-                         (int)gs->probes[i].alarm_temp, gs->probes[i].alarm_type);
-                lv_label_set_text(s_probes[i].lbl_alarm, buf);
-            } else {
-                lv_label_set_text(s_probes[i].lbl_alarm, "");
-            }
-
-            if (gs->probes[i].enabled && gs->probes[i].target_temp > 0) {
-                snprintf(buf, sizeof(buf), "%d\xC2\xB0""F", (int)gs->probes[i].target_temp);
-                lv_label_set_text(s_probes[i].lbl_goal, buf);
-
-                // ET/EST
-                int est = grill_state_get_est_minutes(i);
-                char et_buf[16], est_buf[16];
-
-                format_time(et_buf, sizeof(et_buf), elapsed);
-                snprintf(buf, sizeof(buf), "ET: %s", et_buf);
-                lv_label_set_text(s_probes[i].lbl_et, buf);
-
-                if (est >= 0) {
-                    format_time(est_buf, sizeof(est_buf), est);
-                    snprintf(buf, sizeof(buf), "EST: %s", est_buf);
-                    lv_label_set_text(s_probes[i].lbl_est, buf);
-
-                    // Progress bar: ET / (ET + EST) as percentage
-                    int total = elapsed + est;
-                    int pct = total > 0 ? (elapsed * 100 / total) : 0;
-                    if (pct > 100) pct = 100;
-                    lv_bar_set_value(s_probes[i].bar, pct, LV_ANIM_OFF);
-                } else if (est == -2) {
-                    // Honest about the stall instead of projecting 10 hours
-                    lv_label_set_text(s_probes[i].lbl_est, "EST: stall");
-                    lv_bar_set_value(s_probes[i].bar, 50, LV_ANIM_OFF);
-                } else {
-                    lv_label_set_text(s_probes[i].lbl_est, "EST: --:--");
-                    lv_bar_set_value(s_probes[i].bar, 0, LV_ANIM_OFF);
-                }
-
-                // the "not set" branch dims the bar indicator
-                lv_obj_set_style_bg_color(s_probes[i].bar, UI_COLOR_GREEN, LV_PART_INDICATOR);
-                lv_obj_clear_flag(s_probes[i].bar, LV_OBJ_FLAG_HIDDEN);
-                lv_obj_clear_flag(s_probes[i].lbl_et, LV_OBJ_FLAG_HIDDEN);
-                lv_obj_clear_flag(s_probes[i].lbl_est, LV_OBJ_FLAG_HIDDEN);
-            } else {
-                // Enabled, no goal set: live temp only
-                lv_label_set_text(s_probes[i].lbl_goal, "");
-                lv_label_set_text(s_probes[i].lbl_et, "");
-                lv_label_set_text(s_probes[i].lbl_est, "");
-                lv_bar_set_value(s_probes[i].bar, 0, LV_ANIM_OFF);
-            }
-        } else {
-            lv_label_set_text_fmt(s_probes[i].lbl_name, "%d not set", i + 1);
-            lv_label_set_text(s_probes[i].lbl_temp, "0\xC2\xB0""F");
-            lv_label_set_text(s_probes[i].lbl_alarm, "");
-            lv_label_set_text(s_probes[i].lbl_goal, "");
-            lv_label_set_text(s_probes[i].lbl_et, "");
-            lv_label_set_text(s_probes[i].lbl_est, "");
-            lv_bar_set_value(s_probes[i].bar, 0, LV_ANIM_OFF);
-            lv_obj_set_style_bg_color(s_probes[i].bar, UI_COLOR_TEXT_DIM, LV_PART_MAIN);
-            lv_obj_set_style_bg_color(s_probes[i].bar, UI_COLOR_TEXT_DIM, LV_PART_INDICATOR);
+    // Rebuild the active roster: wireless first (W order), then wired.
+    // Active = reporting (online) or configured (enabled).
+    int roster[NUM_MEAT_PROBES], rc = 0;
+    for (int w = 1; w <= 99 && rc < NUM_WIRELESS_PROBES; w++) {   // W order
+        for (int i = WIRELESS_SLOT_BASE; i < NUM_MEAT_PROBES; i++) {
+            probe_state_t *p = &gs->probes[i];
+            if (p->wnum == w && (p->online || p->enabled)) roster[rc++] = i;
         }
     }
+    for (int i = 0; i < NUM_WIRED_PROBES; i++) {
+        probe_state_t *p = &gs->probes[i];
+        if (p->online || p->enabled) roster[rc++] = i;
+    }
+    for (int i = 0; i < rc; i++) s_roster[i] = roster[i];
+    bool roster_changed = (rc != s_roster_count);
+    s_roster_count = rc;
 
-    // Next goal countdown + cook start (items 12b/8)
+    // Clamp focus if the roster shrank under it
+    if (s_focus > focus_main_index()) s_focus = focus_main_index();
+
+    int page = cur_page();
+    int pages = (rc + CARDS_ON_SCREEN - 1) / CARDS_ON_SCREEN;
+    if (pages < 1) pages = 1;
+
+    for (int ci = 0; ci < CARDS_ON_SCREEN; ci++) {
+        int ri = page * CARDS_ON_SCREEN + ci;
+        probe_card_t *c = &s_cards[ci];
+        if (ri >= rc) {
+            lv_obj_add_flag(c->card, LV_OBJ_FLAG_HIDDEN);
+            continue;
+        }
+        lv_obj_clear_flag(c->card, LV_OBJ_FLAG_HIDDEN);
+
+        int slot = roster[ri];
+        probe_state_t *p = &gs->probes[slot];
+        bool wireless = (slot >= WIRELESS_SLOT_BASE);
+        bool dark = p->enabled && !p->online;   // configured, gone quiet
+
+        char lbl[8];
+        grill_state_probe_label(slot, lbl, sizeof(lbl));
+
+        // Row 1: label + meat; colors dim when dark
+        lv_label_set_text_fmt(c->lbl_name, "%s %s", lbl,
+                              p->food_type[0] ? p->food_type : "");
+        lv_obj_set_style_text_color(c->lbl_name,
+            dark ? UI_COLOR_TEXT_DIM : lv_color_hex(0xFFFFFF), 0);
+
+        // Glyphs: wireless signal + battery; dark card says LOST
+        if (wireless) {
+            if (!p->online) {
+                lv_label_set_text(c->lbl_glyph, LV_SYMBOL_WARNING);
+                lv_obj_set_style_text_color(c->lbl_glyph, UI_COLOR_RED, 0);
+            } else if (p->batt_low) {
+                lv_label_set_text(c->lbl_glyph,
+                                  LV_SYMBOL_BATTERY_1 " " LV_SYMBOL_WIFI);
+                lv_obj_set_style_text_color(c->lbl_glyph, UI_COLOR_YELLOW, 0);
+            } else {
+                lv_label_set_text(c->lbl_glyph, LV_SYMBOL_WIFI);
+                lv_obj_set_style_text_color(c->lbl_glyph,
+                    p->rssi > -70 ? UI_COLOR_TEXT_DIM : UI_COLOR_YELLOW, 0);
+            }
+        } else {
+            lv_label_set_text(c->lbl_glyph, "");
+        }
+
+        // Row 2: current → target → EST ("—" when dark)
+        if (!p->online) {
+            lv_label_set_text(c->lbl_temps, "\xE2\x80\x94");
+            lv_obj_set_style_text_color(c->lbl_temps, UI_COLOR_TEXT_DIM, 0);
+        } else {
+            lv_obj_set_style_text_color(c->lbl_temps, lv_color_hex(0xFFFFFF), 0);
+            if (p->enabled && p->target_temp > 0) {
+                int est = grill_state_get_est_minutes(slot);
+                if (est >= 0) {
+                    char tb[12];
+                    format_time(tb, sizeof(tb), est);
+                    lv_label_set_text_fmt(c->lbl_temps,
+                        "%d\xC2\xB0\xE2\x86\x92%d\xC2\xB0 %s",
+                        (int)p->current_temp, (int)p->target_temp, tb);
+                } else if (est == -2) {
+                    lv_label_set_text_fmt(c->lbl_temps,
+                        "%d\xC2\xB0\xE2\x86\x92%d\xC2\xB0 stall",
+                        (int)p->current_temp, (int)p->target_temp);
+                } else {
+                    lv_label_set_text_fmt(c->lbl_temps,
+                        "%d\xC2\xB0\xE2\x86\x92%d\xC2\xB0",
+                        (int)p->current_temp, (int)p->target_temp);
+                }
+            } else {
+                lv_label_set_text_fmt(c->lbl_temps, "%d\xC2\xB0",
+                                      (int)p->current_temp);
+            }
+        }
+
+        // Row 3: action alarm, goal state, or hint
+        if (gs->goal_alarm[slot] == ALARM_ACTIVE) {
+            lv_label_set_text(c->lbl_alarm, "GOAL REACHED");
+            lv_obj_set_style_text_color(c->lbl_alarm, UI_COLOR_GREEN, 0);
+        } else if (dark) {
+            lv_label_set_text(c->lbl_alarm,
+                              wireless ? "LOST - batt? range?" : "LOST - unplugged?");
+            lv_obj_set_style_text_color(c->lbl_alarm, UI_COLOR_RED, 0);
+        } else if (p->enabled && p->alarm_temp > 0) {
+            lv_label_set_text_fmt(c->lbl_alarm, "%d\xC2\xB0 %s",
+                                  (int)p->alarm_temp, p->alarm_type);
+            lv_obj_set_style_text_color(c->lbl_alarm, UI_COLOR_RED, 0);
+        } else if (!p->enabled) {
+            lv_label_set_text(c->lbl_alarm, "click to set up");
+            lv_obj_set_style_text_color(c->lbl_alarm, UI_COLOR_TEXT_DIM, 0);
+        } else {
+            lv_label_set_text(c->lbl_alarm, "");
+        }
+
+        // Border = alarm class (focus repaints on top in update_focus_visual)
+        lv_color_t bc = lv_color_hex(0x333333);
+        if (gs->probe_alarm[slot] == ALARM_ACTIVE ||
+            gs->lost_alarm[slot] == ALARM_ACTIVE || dark) bc = UI_COLOR_RED;
+        else if (gs->goal_alarm[slot] == ALARM_ACTIVE) bc = UI_COLOR_GREEN;
+        lv_obj_set_style_border_color(c->card, bc, 0);
+    }
+
+    if (rc == 0) lv_obj_clear_flag(s_lbl_noprobes, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(s_lbl_noprobes, LV_OBJ_FLAG_HIDDEN);
+
+    if (pages > 1) lv_label_set_text_fmt(s_lbl_page, "%d/%d", page + 1, pages);
+    else lv_label_set_text(s_lbl_page, "");
+
+    // Next goal countdown + cook start
     int ng_probe = -1;
     int ng = grill_state_next_goal_minutes(&ng_probe);
     if (ng >= 0) {
-        char tbuf[16];
+        char tbuf[16], lbl[8];
         format_time(tbuf, sizeof(tbuf), ng);
-        lv_label_set_text_fmt(s_lbl_next_goal, "Next: P%d %s", ng_probe + 1, tbuf);
+        grill_state_probe_label(ng_probe, lbl, sizeof(lbl));
+        lv_label_set_text_fmt(s_lbl_next_goal, "Next: %s %s", lbl, tbuf);
     } else {
         lv_label_set_text(s_lbl_next_goal, "");
     }
@@ -526,4 +590,6 @@ void ui_dashboard_update(void)
     grill_state_record_history();
 
     grill_state_unlock();
+
+    if (roster_changed) update_focus_visual();
 }

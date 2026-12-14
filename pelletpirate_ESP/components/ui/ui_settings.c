@@ -6,6 +6,7 @@
 #include "ui_settings.h"
 #include "ui_main_menu.h"
 #include "ui_wifi.h"
+#include "ui_wireless.h"
 #include "ui.h"
 #include "ui_styles.h"
 #include "backlight.h"
@@ -28,6 +29,9 @@ static lv_obj_t *s_btn_log;
 static lv_obj_t *s_lbl_log_val;
 static lv_obj_t *s_btn_jack;
 static lv_obj_t *s_lbl_jack_val;
+static lv_obj_t *s_btn_wless;
+static lv_obj_t *s_btn_pid;
+static lv_obj_t *s_lbl_pid_val;
 
 // Brightness adjust state
 static bool s_adjusting = false;
@@ -43,6 +47,8 @@ static void setup_group(void)
     lv_group_add_obj(g, s_btn_bright);
     lv_group_add_obj(g, s_btn_log);
     lv_group_add_obj(g, s_btn_jack);
+    lv_group_add_obj(g, s_btn_wless);
+    lv_group_add_obj(g, s_btn_pid);
     lv_group_add_obj(g, s_btn_wifi);
     lv_group_add_obj(g, s_btn_main);
 }
@@ -74,6 +80,62 @@ static void jack_focus_cb(lv_event_t *e)
     lv_obj_set_style_text_color(s_lbl_jack_val,
         lv_event_get_code(e) == LV_EVENT_FOCUSED ? lv_color_hex(0x000000)
                                                  : UI_COLOR_ACCENT, 0);
+}
+
+// PID Control Source row: shows what PID chases. Click cycles Grill RTD ->
+// each ACTIVATED wireless probe -> back. Refused while running (safety
+// stays on the wired RTD regardless; this only changes what PID follows).
+static void update_pid_display(void)
+{
+    int src = grill_state_get_pid_source();
+    grill_state_lock();
+    bool off = (grill_state_get()->mode == GRILL_MODE_OFF);
+    grill_state_unlock();
+    char buf[20];
+    if (src == 0) {
+        snprintf(buf, sizeof(buf), off ? "Grill RTD" : "Grill RTD (run)");
+    } else {
+        char lbl[8];
+        grill_state_probe_label(src, lbl, sizeof(lbl));
+        snprintf(buf, sizeof(buf), off ? "%s ambient" : "%s amb (run)", lbl);
+    }
+    lv_label_set_text(s_lbl_pid_val, buf);
+}
+
+static void pid_clicked(lv_event_t *e)
+{
+    // Cycle: 0 -> first activated wireless slot -> ... -> 0. Slots with no
+    // activation (wnum 0) are skipped — you can't chase a probe you never
+    // admitted.
+    int src = grill_state_get_pid_source();
+    grill_state_lock();
+    grill_state_t *gs = grill_state_get();
+    uint8_t wnum[NUM_MEAT_PROBES] = { 0 };
+    for (int i = WIRELESS_SLOT_BASE; i < NUM_MEAT_PROBES; i++)
+        wnum[i] = gs->probes[i].wnum;
+    grill_state_unlock();
+
+    int next = 0;
+    int start = (src == 0) ? WIRELESS_SLOT_BASE : src + 1;
+    for (int i = start; i < NUM_MEAT_PROBES; i++) {
+        if (wnum[i] > 0) { next = i; break; }
+    }
+    grill_state_set_pid_source(next);   // no-op unless mode is Off
+    update_pid_display();
+}
+
+static void pid_focus_cb(lv_event_t *e)
+{
+    lv_obj_set_style_text_color(s_lbl_pid_val,
+        lv_event_get_code(e) == LV_EVENT_FOCUSED ? lv_color_hex(0x000000)
+                                                 : UI_COLOR_ACCENT, 0);
+}
+
+static void go_wireless(lv_event_t *e)
+{
+    if (s_wifi_timer) { lv_timer_delete(s_wifi_timer); s_wifi_timer = NULL; }
+    s_screen = NULL;
+    ui_load_screen(ui_wireless_create());
 }
 
 static void update_log_display(void)
@@ -372,6 +434,65 @@ lv_obj_t *ui_settings_create(void)
     lv_obj_set_style_text_color(s_lbl_jack_val, UI_COLOR_ACCENT, 0);
     lv_obj_align(s_lbl_jack_val, LV_ALIGN_RIGHT_MID, 0, 0);
     update_jack_display();
+    y += 48;
+
+    // WIRELESS PROBES row — admission screen (activate/forget, spec §3)
+    s_btn_wless = lv_button_create(s_screen);
+    lv_obj_set_size(s_btn_wless, 304, 36);
+    lv_obj_set_pos(s_btn_wless, 8, y);
+    lv_obj_set_style_bg_color(s_btn_wless, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_bg_opa(s_btn_wless, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(s_btn_wless, UI_COLOR_ACCENT, 0);
+    lv_obj_set_style_border_width(s_btn_wless, 2, 0);
+    lv_obj_set_style_border_opa(s_btn_wless, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_radius(s_btn_wless, 4, 0);
+    lv_obj_set_style_pad_left(s_btn_wless, 6, 0);
+    lv_obj_set_style_pad_top(s_btn_wless, 2, 0);
+    lv_obj_set_style_pad_bottom(s_btn_wless, 2, 0);
+    lv_obj_set_style_shadow_width(s_btn_wless, 0, 0);
+    lv_obj_set_style_border_opa(s_btn_wless, LV_OPA_COVER, LV_STATE_FOCUSED);
+    lv_obj_set_style_bg_color(s_btn_wless, UI_COLOR_ACCENT, LV_STATE_FOCUSED);
+    lv_obj_add_event_cb(s_btn_wless, go_wireless, LV_EVENT_CLICKED, NULL);
+
+    lv_obj_t *lwl = lv_label_create(s_btn_wless);
+    lv_label_set_text(lwl, "WIRELESS PROBES");
+    lv_obj_set_style_text_font(lwl, &lv_font_montserrat_20, 0);
+    lv_obj_set_style_text_color(lwl, lv_color_hex(0xFFFFFF), 0);
+    lv_obj_align(lwl, LV_ALIGN_LEFT_MID, 0, 0);
+    y += 48;
+
+    // PID SOURCE row — click cycles Grill RTD -> activated W probes
+    s_btn_pid = lv_button_create(s_screen);
+    lv_obj_set_size(s_btn_pid, 304, 36);
+    lv_obj_set_pos(s_btn_pid, 8, y);
+    lv_obj_set_style_bg_color(s_btn_pid, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_bg_opa(s_btn_pid, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(s_btn_pid, UI_COLOR_ACCENT, 0);
+    lv_obj_set_style_border_width(s_btn_pid, 2, 0);
+    lv_obj_set_style_border_opa(s_btn_pid, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_radius(s_btn_pid, 4, 0);
+    lv_obj_set_style_pad_left(s_btn_pid, 6, 0);
+    lv_obj_set_style_pad_right(s_btn_pid, 6, 0);
+    lv_obj_set_style_pad_top(s_btn_pid, 2, 0);
+    lv_obj_set_style_pad_bottom(s_btn_pid, 2, 0);
+    lv_obj_set_style_shadow_width(s_btn_pid, 0, 0);
+    lv_obj_set_style_border_opa(s_btn_pid, LV_OPA_COVER, LV_STATE_FOCUSED);
+    lv_obj_set_style_bg_color(s_btn_pid, UI_COLOR_ACCENT, LV_STATE_FOCUSED);
+    lv_obj_add_event_cb(s_btn_pid, pid_clicked, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(s_btn_pid, pid_focus_cb, LV_EVENT_FOCUSED, NULL);
+    lv_obj_add_event_cb(s_btn_pid, pid_focus_cb, LV_EVENT_DEFOCUSED, NULL);
+
+    lv_obj_t *lpd = lv_label_create(s_btn_pid);
+    lv_label_set_text(lpd, "PID SOURCE");
+    lv_obj_set_style_text_font(lpd, &lv_font_montserrat_20, 0);
+    lv_obj_set_style_text_color(lpd, lv_color_hex(0xFFFFFF), 0);
+    lv_obj_align(lpd, LV_ALIGN_LEFT_MID, 0, 0);
+
+    s_lbl_pid_val = lv_label_create(s_btn_pid);
+    lv_obj_set_style_text_font(s_lbl_pid_val, &lv_font_montserrat_20, 0);
+    lv_obj_set_style_text_color(s_lbl_pid_val, UI_COLOR_ACCENT, 0);
+    lv_obj_align(s_lbl_pid_val, LV_ALIGN_RIGHT_MID, 0, 0);
+    update_pid_display();
 
     // Main button
     s_btn_main = lv_button_create(s_screen);

@@ -44,8 +44,8 @@ typedef enum {
     LVL3_SAVE,          // Save highlighted, waiting for click
 } nav_state_t;
 
-// Level 1 items: probes + Main (no Save — nothing to save yet)
-enum { L1_P1=0, L1_P2, L1_P3, L1_P4, L1_MAIN, L1_COUNT };
+// Level 1 items: all 8 probe slots (4 wired jacks + W1-W4 wireless) + Main
+enum { L1_MAIN = NUM_MEAT_PROBES, L1_COUNT };
 // Level 2 items
 enum { L2_TARGET=0, L2_ALARM, L2_SAVE, L2_COUNT };
 
@@ -54,7 +54,7 @@ static lv_timer_t *s_timer;
 
 static lv_obj_t *s_lbl_mode;
 static lv_obj_t *s_lbl_probe_temp;
-static lv_obj_t *s_probe_btns[4];
+static lv_obj_t *s_probe_btns[NUM_MEAT_PROBES];
 static lv_obj_t *s_lbl_target_title, *s_lbl_alarm_title;
 static lv_obj_t *s_lbl_target_val, *s_lbl_alarm_val;
 
@@ -68,7 +68,7 @@ static lv_obj_t *s_btn_main, *s_btn_save;
 
 static nav_state_t s_state;
 static int s_cursor;         // position within current level
-static int s_probe_idx;      // selected probe 0-3
+static int s_probe_idx;      // selected probe slot 0-7 (4-7 = wireless)
 static int s_digit_vals[3];
 static int s_digit_pos;
 static bool s_full_workflow;  // true = 3a (target+alarm), false = 3b (alarm only)
@@ -138,8 +138,10 @@ static void save_probe(void) {
     p->enabled = (s_work_target > 0);
     grill_state_save_to_nvs();
     grill_state_unlock();
-    ESP_LOGI(TAG, "Saved probe %d: %s t=%.0f a=%.0f %s",
-             s_probe_idx+1, s_work_food, s_work_target, s_work_alarm, s_work_alarm_type);
+    char lbl[8];
+    grill_state_probe_label(s_probe_idx, lbl, sizeof(lbl));
+    ESP_LOGI(TAG, "Saved probe %s: %s t=%.0f a=%.0f %s",
+             lbl, s_work_food, s_work_target, s_work_alarm, s_work_alarm_type);
     cooklog_event("lcd", "PROBE %d cfg tg=%d al=%d %s/%s", s_probe_idx + 1,
                   (int)s_work_target, (int)s_work_alarm, s_work_food, s_work_alarm_type);
     load_probe_data();
@@ -188,7 +190,7 @@ static void update_columns(void) {
 
 static void update_all(void) {
     // Probe tabs
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < NUM_MEAT_PROBES; i++) {
         bool selected = (i == s_probe_idx);
         bool focused = (s_state == LVL1_SCROLL && s_cursor == i);
         lv_obj_set_style_bg_color(s_probe_btns[i],
@@ -305,11 +307,11 @@ static void timer_cb(lv_timer_t *timer) {
             s_cursor += diff;
             if (s_cursor < 0) s_cursor = 0;
             if (s_cursor >= L1_COUNT) s_cursor = L1_COUNT - 1;
-            if (s_cursor < 4) { s_probe_idx = s_cursor; load_probe_data(); }
+            if (s_cursor < NUM_MEAT_PROBES) { s_probe_idx = s_cursor; load_probe_data(); }
             update_all();
         }
         if (btn == ENCODER_BTN_SHORT) {
-            if (s_cursor < 4) {
+            if (s_cursor < NUM_MEAT_PROBES) {
                 // Select probe → Level 2
                 s_probe_idx = s_cursor;
                 load_probe_data();
@@ -519,18 +521,13 @@ lv_obj_t *ui_set_probes_create(void) {
     lv_obj_align(s_lbl_probe_temp, LV_ALIGN_TOP_MID, 0, y);
     y += 52;
 
-    // Set Probe + tabs
-    lv_obj_t *lbl = lv_label_create(s_screen);
-    lv_label_set_text(lbl, "Set\nProbe");
-    lv_obj_set_style_text_font(lbl, &lv_font_montserrat_16, 0);
-    lv_obj_set_style_text_color(lbl, lv_color_hex(0xFFFFFF), 0);
-    lv_obj_set_pos(lbl, 4, y);
-
-    for (int i = 0; i < 4; i++) {
+    // Probe slot tabs: all 8 across one row — wired jacks then W1-W4.
+    // Labels come from grill_state (jack-true P numbers, sticky W numbers).
+    for (int i = 0; i < NUM_MEAT_PROBES; i++) {
         s_probe_btns[i] = lv_obj_create(s_screen);
         lv_obj_remove_style_all(s_probe_btns[i]);
-        lv_obj_set_size(s_probe_btns[i], 50, 36);
-        lv_obj_set_pos(s_probe_btns[i], 68 + i * 60, y);
+        lv_obj_set_size(s_probe_btns[i], 36, 34);
+        lv_obj_set_pos(s_probe_btns[i], 2 + i * 40, y);
         lv_obj_set_style_border_color(s_probe_btns[i], UI_COLOR_ACCENT, 0);
         lv_obj_set_style_border_width(s_probe_btns[i], 2, 0);
         lv_obj_set_style_radius(s_probe_btns[i], 4, 0);
@@ -538,12 +535,14 @@ lv_obj_t *ui_set_probes_create(void) {
         lv_obj_set_style_bg_opa(s_probe_btns[i], LV_OPA_COVER, 0);
         lv_obj_clear_flag(s_probe_btns[i], LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_t *l = lv_label_create(s_probe_btns[i]);
-        lv_label_set_text_fmt(l, "%d", i + 1);
-        lv_obj_set_style_text_font(l, &lv_font_montserrat_24, 0);
+        char lbl8[8];
+        grill_state_probe_label(i, lbl8, sizeof(lbl8));
+        lv_label_set_text(l, lbl8);
+        lv_obj_set_style_text_font(l, &lv_font_montserrat_16, 0);
         lv_obj_set_style_text_color(l, lv_color_hex(0xFFFFFF), 0);
         lv_obj_center(l);
     }
-    y += 42;
+    y += 40;
 
     // Set Target / Set Alarm
     s_lbl_target_title = lv_label_create(s_screen);
@@ -667,7 +666,7 @@ lv_obj_t *ui_set_probes_create(void) {
 // given probe; all exits return to the dashboard instead of the main menu.
 lv_obj_t *ui_set_probes_create_for(int probe_idx) {
     lv_obj_t *scr = ui_set_probes_create();
-    if (probe_idx >= 0 && probe_idx < 4) {
+    if (probe_idx >= 0 && probe_idx < NUM_MEAT_PROBES) {
         s_from_dashboard = true;
         s_probe_idx = probe_idx;
         s_cursor = L2_TARGET;

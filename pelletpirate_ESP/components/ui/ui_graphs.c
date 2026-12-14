@@ -21,7 +21,10 @@
 #define COL_GRILL  lv_color_hex(0xFFFFFF)
 #define COL_TARGET UI_COLOR_ACCENT
 static const uint32_t PROBE_COLORS[NUM_MEAT_PROBES] = {
-    0xFF4444, 0x44FF44, 0x00D4AA, 0xFFCC00   // red, green, teal, yellow
+    // wired slots (red, green, teal, yellow) then wireless W1-W4 —
+    // same palette as the web dashboard
+    0xFF4444, 0x44FF44, 0x00D4AA, 0xFFCC00,
+    0xFF66CC, 0x66AAFF, 0xFFA040, 0xB080FF
 };
 
 static lv_obj_t *s_screen;
@@ -56,10 +59,14 @@ static void refresh_chart(void)
             probe[p][n] = gs->graph_probe[p][idx];
         }
     }
+    char plbl[NUM_MEAT_PROBES][8];
     for (int p = 0; p < NUM_MEAT_PROBES; p++) {
-        enabled[p] = gs->probes[p].enabled;
+        // Dynamic roster: chart anything reporting OR configured (the ring
+        // itself zeroes offline samples, so stale data never draws)
+        enabled[p] = gs->probes[p].enabled || gs->probes[p].online;
         goal[p] = (int)gs->probes[p].target_temp;
         snprintf(food[p], sizeof(food[p]), "%s", gs->probes[p].food_type);
+        grill_state_probe_label(p, plbl[p], sizeof(plbl[p]));
     }
     grill_state_unlock();
 
@@ -108,15 +115,15 @@ static void refresh_chart(void)
     }
     lv_chart_refresh(s_chart);
 
-    // Probe legend entries: "P1 Brisket 203°" — goal lives in the legend
+    // Probe legend entries: "W1 Brisket 203°" — goal lives in the legend
     // on the LCD (dashed goal lines would clutter a 320px chart)
     for (int p = 0; p < NUM_MEAT_PROBES; p++) {
         if (enabled[p]) {
             if (goal[p] > 0) {
-                lv_label_set_text_fmt(s_lbl_probe_leg[p], "P%d %s %d\xC2\xB0",
-                                      p + 1, food[p][0] ? food[p] : "", goal[p]);
+                lv_label_set_text_fmt(s_lbl_probe_leg[p], "%s %s %d\xC2\xB0",
+                                      plbl[p], food[p][0] ? food[p] : "", goal[p]);
             } else {
-                lv_label_set_text_fmt(s_lbl_probe_leg[p], "P%d %s", p + 1,
+                lv_label_set_text_fmt(s_lbl_probe_leg[p], "%s %s", plbl[p],
                                       food[p][0] ? food[p] : "");
             }
             lv_obj_clear_flag(s_lbl_probe_leg[p], LV_OBJ_FLAG_HIDDEN);
@@ -243,7 +250,7 @@ lv_obj_t *ui_graphs_create(void)
         lv_obj_set_style_text_font(s_lbl_probe_leg[p], &lv_font_montserrat_14, 0);
         lv_obj_set_style_text_color(s_lbl_probe_leg[p],
                                     lv_color_hex(PROBE_COLORS[p]), 0);
-        lv_obj_set_pos(s_lbl_probe_leg[p], 8 + (p % 2) * 156, 416 + (p / 2) * 20);
+        lv_obj_set_pos(s_lbl_probe_leg[p], 8 + (p % 2) * 156, 414 + (p / 2) * 16);
         lv_obj_add_flag(s_lbl_probe_leg[p], LV_OBJ_FLAG_HIDDEN);
     }
 
