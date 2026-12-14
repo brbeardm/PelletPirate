@@ -42,9 +42,31 @@ typedef struct {
     int history_count;      // how many valid entries (0 to TEMP_HISTORY_SIZE)
     int history_index;      // next write position (circular)
     float start_temp;       // temp when probe was first enabled in this cook
+
+    // Unified lifecycle (wired + wireless): detected -> active -> stale.
+    // Wired: temp_task sets online from consecutive valid RTD reads (the
+    // 0.0F fault convention stays for current_temp itself). Wireless: the
+    // combustion feeder sets online from ad freshness (~30s).
+    bool online;
+    bool seen_cook;         // was online at some point this cook (gates the
+                            // lost alarm: a jack that was never plugged in
+                            // must not ring)
+
+    // Wireless-only (slots >= WIRELESS_SLOT_BASE; zero on wired slots)
+    uint32_t serial;        // Combustion probe serial (binding key)
+    uint8_t wnum;           // sticky W number (W1, W2, ... assigned at ack)
+    int8_t rssi;            // last ad RSSI
+    bool batt_low;
+    float ambient_temp;     // virtual ambient (PID-source + a-col logging)
 } probe_state_t;
 
-#define NUM_MEAT_PROBES 4
+// Slots 0-3 = wired jacks (fed by temp_task), 4-7 = wireless (fed by the
+// combustion scanner). One probe model, two feeders — alarms, EST, graph,
+// cookprog driver and both UIs iterate NUM_MEAT_PROBES and extend for free.
+#define NUM_WIRED_PROBES    4
+#define NUM_WIRELESS_PROBES 4
+#define WIRELESS_SLOT_BASE  4
+#define NUM_MEAT_PROBES     8
 
 // Target temp limits
 #define TARGET_TEMP_MIN 100
@@ -85,8 +107,14 @@ typedef struct {
     // Mode
     grill_mode_t mode;
 
-    // Temperatures
+    // Temperatures. grill_temp is what PID chases and the UIs display —
+    // it follows the PID Control Source (wired RTD by default, a wireless
+    // probe's virtual ambient when selected). grill_rtd_temp is ALWAYS the
+    // wired grill RTD: the whole safety chain (sensor-fault shutdown,
+    // igniter inhibit, flame-out, starve) and the cook log's grill column
+    // run on copper no matter what PID chases.
     float grill_temp;
+    float grill_rtd_temp;
     int grill_target;
     probe_state_t probes[NUM_MEAT_PROBES];
 
@@ -112,9 +140,13 @@ typedef struct {
     // Alarms
     alarm_state_t probe_alarm[NUM_MEAT_PROBES];   // action alarms (Wrap etc.) - RED, one-shot
     alarm_state_t goal_alarm[NUM_MEAT_PROBES];    // goal reached (target_temp) - GREEN, one-shot
+    alarm_state_t lost_alarm[NUM_MEAT_PROBES];    // configured probe went dark mid-cook
+                                                  // (unplugged / out of range) - RED,
+                                                  // re-arms on recovery; NEVER a silent vanish
     alarm_state_t grill_alarm;      // grill temp-drop alarm - RED, re-arming
     alarm_state_t sensor_alarm;     // grill RTD fault forced a shutdown - RED
     alarm_state_t pellet_alarm;     // fuel starvation suspected (auger pegged, temp diving) - RED
+    alarm_state_t pidsrc_alarm;     // wireless PID source lost -> fell back to grill RTD - RED
     // Profile engine notices: gates ("WRAP NOW", RED, ack = continue) and
     // completion ("BRISKET_BOSS COMPLETE", GREEN). Text/color owned by the
     // cookprog engine; ack flows through the normal alarm ack.
@@ -222,6 +254,33 @@ int grill_state_next_goal_minutes(int *probe_idx);
  */
 int grill_state_get_grill_jack(void);
 bool grill_state_set_grill_jack(int jack);   // false if refused (not Off)
+
+/**
+ * User-facing label for a probe slot: wired slots render as their physical
+ * panel jack ("P2".."P5", derived from the grill-jack mapping), wireless as
+ * their sticky W number ("W1".."Wn", "W?" before ack). Lock not required
+ * (reads are tear-safe enough for labels).
+ */
+void grill_state_probe_label(int idx, char *buf, int len);
+
+/**
+ * PID Control Source: which sensor PID chases (separate from the grill-jack
+ * setting, which is a wiring fact). 0 = wired grill RTD (default), or a
+ * wireless slot (WIRELESS_SLOT_BASE..NUM_MEAT_PROBES-1) whose virtual
+ * ambient becomes the controlled temp. Changeable only while Off; stored in
+ * NVS. The safety chain NEVER follows this — it stays on grill_rtd_temp.
+ */
+int grill_state_get_pid_source(void);
+bool grill_state_set_pid_source(int src);    // false if refused (not Off / bad slot)
+
+/**
+ * Wireless PID source went stale mid-cook: instantly revert PID to the
+ * wired grill RTD, raise the red pidsrc alarm, and persist the fallback
+ * (manual re-select while Off is required to go back — a link that dropped
+ * once must not silently resume authority). Returns true if a fallback
+ * actually happened (caller logs/pushes once).
+ */
+bool grill_state_pid_source_fallback(void);
 
 /**
  * Get elapsed cook time in minutes.

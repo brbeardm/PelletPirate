@@ -32,6 +32,7 @@ static uint32_t now_sec(void)
 }
 
 static void grill_jack_load_from_nvs(void);
+static void pid_source_load_from_nvs(void);
 
 void grill_state_init(void)
 {
@@ -48,6 +49,7 @@ void grill_state_init(void)
     // Defaults
     s_state.mode = GRILL_MODE_OFF;
     s_state.grill_temp = 87.0f;
+    s_state.grill_rtd_temp = 87.0f;
     s_state.grill_target = 225;
     s_state.hopper_pct = -1;   // no sensor until the hopper task says so
     s_state.hopper_mv = -1;
@@ -55,6 +57,7 @@ void grill_state_init(void)
     // Try to load saved settings from NVS
     grill_state_load_from_nvs();
     grill_jack_load_from_nvs();
+    pid_source_load_from_nvs();
 
     // cook_start_time stays 0 until the actuator sees the mode leave OFF
     // (grill_state_cook_started); ET/EST and history are per-cook.
@@ -106,6 +109,9 @@ void grill_state_cook_started(void)
         // One-shot alarms (action + goal) get a fresh life each cook
         s_state.probe_alarm[i] = ALARM_IDLE;
         s_state.goal_alarm[i] = ALARM_IDLE;
+        s_state.lost_alarm[i] = ALARM_IDLE;
+        // Lost-alarm gate: only probes seen online THIS cook can be "lost"
+        s_state.probes[i].seen_cook = s_state.probes[i].online;
     }
     s_state.pellet_alarm = ALARM_IDLE;
 }
@@ -153,8 +159,11 @@ void grill_state_graph_record(void)
     // the pitmaster managed the fire, and it must always be on the chart.
     s_state.graph_target[idx] = (int16_t)s_state.grill_target;
     for (int i = 0; i < NUM_MEAT_PROBES; i++) {
-        s_state.graph_probe[i][idx] =
-            s_state.probes[i].enabled ? s_state.probes[i].current_temp : 0.0f;
+        // Dynamic roster: any reporting probe charts (configured or not);
+        // offline probes chart as 0 = gap (a wireless slot holds its last
+        // reading, which must not draw as live data)
+        probe_state_t *p = &s_state.probes[i];
+        s_state.graph_probe[i][idx] = p->online ? p->current_temp : 0.0f;
     }
     s_state.graph_index = (idx + 1) % GRAPH_HISTORY_SIZE;
     if (s_state.graph_count < GRAPH_HISTORY_SIZE) s_state.graph_count++;
@@ -267,7 +276,29 @@ void grill_state_alarms_update(void)
     for (int i = 0; i < NUM_MEAT_PROBES; i++) {
         probe_state_t *p = &s_state.probes[i];
 
-        if (!cooking || !p->enabled || p->current_temp <= 0) {
+        // Unified lifecycle: a probe joining mid-cook (ribs at hour 3)
+        // anchors its own progress baseline at join time; a CONFIGURED
+        // probe going dark mid-cook rings the lost alarm — it never
+        // silently vanishes. Unconfigured probes come and go quietly.
+        if (s_state.cook_start_time != 0 && p->online && !p->seen_cook) {
+            p->seen_cook = true;
+            p->start_temp = p->current_temp;
+            p->history_count = 0;
+            p->history_index = 0;
+        }
+        if (!cooking) {
+            s_state.lost_alarm[i] = ALARM_IDLE;
+        } else if (p->enabled && p->seen_cook) {
+            if (!p->online && s_state.lost_alarm[i] == ALARM_IDLE) {
+                s_state.lost_alarm[i] = ALARM_ACTIVE;
+                ESP_LOGE(TAG, "ALARM: probe %d (%s) LOST mid-cook",
+                         i + 1, p->food_type[0] ? p->food_type : "probe");
+            } else if (p->online && s_state.lost_alarm[i] != ALARM_IDLE) {
+                s_state.lost_alarm[i] = ALARM_IDLE;   // recovered — re-arm
+            }
+        }
+
+        if (!cooking || !p->enabled || !p->online || p->current_temp <= 0) {
             if (!cooking) {
                 s_state.probe_alarm[i] = ALARM_IDLE;
                 s_state.goal_alarm[i] = ALARM_IDLE;
@@ -360,9 +391,11 @@ bool grill_state_alarm_active(void)
     if (s_state.sensor_alarm == ALARM_ACTIVE) active = true;
     if (s_state.pellet_alarm == ALARM_ACTIVE) active = true;
     if (s_state.prog_alarm == ALARM_ACTIVE) active = true;
+    if (s_state.pidsrc_alarm == ALARM_ACTIVE) active = true;
     for (int i = 0; i < NUM_MEAT_PROBES && !active; i++) {
         if (s_state.probe_alarm[i] == ALARM_ACTIVE) active = true;
         if (s_state.goal_alarm[i] == ALARM_ACTIVE) active = true;
+        if (s_state.lost_alarm[i] == ALARM_ACTIVE) active = true;
     }
     grill_state_unlock();
     return active;
@@ -384,19 +417,35 @@ bool grill_state_alarm_text(char *buf, int len)
         snprintf(buf, len, "GRILL TEMP DROP: %.0f\xC2\xB0""F (target %d\xC2\xB0""F)",
                  s_state.grill_temp, s_state.grill_target);
         found = true;
+    } else if (s_state.pidsrc_alarm == ALARM_ACTIVE) {
+        snprintf(buf, len, "PID SOURCE LOST - back on Grill RTD");
+        found = true;
     } else if (s_state.prog_alarm == ALARM_ACTIVE && !s_state.prog_alarm_green) {
         snprintf(buf, len, "%s", s_state.prog_alarm_text);
         found = true;
     } else {
         for (int i = 0; i < NUM_MEAT_PROBES && !found; i++) {
+            if (s_state.lost_alarm[i] == ALARM_ACTIVE) {
+                char lbl[8];
+                grill_state_probe_label(i, lbl, sizeof(lbl));
+                probe_state_t *p = &s_state.probes[i];
+                snprintf(buf, len, "%s %s LOST - %s", lbl,
+                         p->food_type[0] ? p->food_type : "probe",
+                         i >= WIRELESS_SLOT_BASE ? "battery? range?" : "unplugged?");
+                found = true;
+            }
+        }
+        for (int i = 0; i < NUM_MEAT_PROBES && !found; i++) {
             if (s_state.probe_alarm[i] == ALARM_ACTIVE) {
                 probe_state_t *p = &s_state.probes[i];
+                char lbl[8];
+                grill_state_probe_label(i, lbl, sizeof(lbl));
                 if (p->alarm_type[0] != '\0') {
-                    snprintf(buf, len, "PROBE %d: %.0f\xC2\xB0""F - %s!",
-                             i + 1, p->current_temp, p->alarm_type);
+                    snprintf(buf, len, "%s: %.0f\xC2\xB0""F - %s!",
+                             lbl, p->current_temp, p->alarm_type);
                 } else {
-                    snprintf(buf, len, "PROBE %d ALARM: %.0f\xC2\xB0""F",
-                             i + 1, p->current_temp);
+                    snprintf(buf, len, "%s ALARM: %.0f\xC2\xB0""F",
+                             lbl, p->current_temp);
                 }
                 found = true;
             }
@@ -404,8 +453,10 @@ bool grill_state_alarm_text(char *buf, int len)
         for (int i = 0; i < NUM_MEAT_PROBES && !found; i++) {
             if (s_state.goal_alarm[i] == ALARM_ACTIVE) {
                 probe_state_t *p = &s_state.probes[i];
-                snprintf(buf, len, "%s DONE! P%d at %.0f\xC2\xB0""F",
-                         p->food_type[0] ? p->food_type : "PROBE", i + 1,
+                char lbl[8];
+                grill_state_probe_label(i, lbl, sizeof(lbl));
+                snprintf(buf, len, "%s DONE! %s at %.0f\xC2\xB0""F",
+                         p->food_type[0] ? p->food_type : "PROBE", lbl,
                          p->current_temp);
                 found = true;
             }
@@ -427,10 +478,12 @@ int grill_state_alarm_class(void)
     bool red = (s_state.grill_alarm == ALARM_ACTIVE) ||
                (s_state.sensor_alarm == ALARM_ACTIVE) ||
                (s_state.pellet_alarm == ALARM_ACTIVE) ||
+               (s_state.pidsrc_alarm == ALARM_ACTIVE) ||
                (s_state.prog_alarm == ALARM_ACTIVE && !s_state.prog_alarm_green);
     bool green = (s_state.prog_alarm == ALARM_ACTIVE && s_state.prog_alarm_green);
     for (int i = 0; i < NUM_MEAT_PROBES; i++) {
         if (s_state.probe_alarm[i] == ALARM_ACTIVE) red = true;
+        if (s_state.lost_alarm[i] == ALARM_ACTIVE) red = true;
         if (s_state.goal_alarm[i] == ALARM_ACTIVE) green = true;
     }
     grill_state_unlock();
@@ -447,12 +500,17 @@ void grill_state_alarm_ack(void)
     if (s_state.sensor_alarm == ALARM_ACTIVE) s_state.sensor_alarm = ALARM_ACKED;
     if (s_state.pellet_alarm == ALARM_ACTIVE) s_state.pellet_alarm = ALARM_ACKED;
     if (s_state.prog_alarm == ALARM_ACTIVE) s_state.prog_alarm = ALARM_ACKED;  // gate pass
+    // PID fallback notice is one-shot: the fallback already happened and
+    // control is safe on copper — nothing to re-ring about.
+    if (s_state.pidsrc_alarm == ALARM_ACTIVE) s_state.pidsrc_alarm = ALARM_DONE;
     // One-shot alarms are spent: the alarm did its job (wrap performed,
     // meat pulled) — it must not re-ring when the probe dips during
     // handling and climbs again. Fresh life at the next cook.
     for (int i = 0; i < NUM_MEAT_PROBES; i++) {
         if (s_state.probe_alarm[i] == ALARM_ACTIVE) s_state.probe_alarm[i] = ALARM_DONE;
         if (s_state.goal_alarm[i] == ALARM_ACTIVE) s_state.goal_alarm[i] = ALARM_DONE;
+        // Lost is condition-based: acked, re-arms when the probe recovers
+        if (s_state.lost_alarm[i] == ALARM_ACTIVE) s_state.lost_alarm[i] = ALARM_ACKED;
     }
     grill_state_unlock();
     ESP_LOGI(TAG, "Alarms acknowledged");
@@ -612,6 +670,106 @@ static void grill_jack_load_from_nvs(void)
         nvs_close(h);
     }
     s_grill_jack = (j <= 4) ? (int)j : 0;
+}
+
+void grill_state_probe_label(int idx, char *buf, int len)
+{
+    if (idx < 0 || idx >= NUM_MEAT_PROBES) {
+        snprintf(buf, len, "?");
+        return;
+    }
+    if (idx >= WIRELESS_SLOT_BASE) {
+        uint8_t wn = s_state.probes[idx].wnum;
+        if (wn > 0) snprintf(buf, len, "W%u", wn);
+        else snprintf(buf, len, "W?");
+        return;
+    }
+    // Wired: slot -> physical panel jack, skipping the grill jack (same
+    // mapping temp_task applies). Default gj=0: slots 0-3 = P2-P5.
+    int gj = s_grill_jack;
+    int jack = -1;
+    for (int j = 0, k = 0; j < 5; j++) {
+        if (j == gj) continue;
+        if (k == idx) { jack = j; break; }
+        k++;
+    }
+    snprintf(buf, len, "P%d", jack + 1);
+}
+
+// --- PID Control Source (Settings; rung 4 of the wireless-probe feature) ---
+// 0 = wired grill RTD (default). A wireless slot selects that probe's
+// virtual ambient as the controlled temp. The safety chain never follows
+// this setting — actuator safety and the cook log's grill column stay on
+// grill_rtd_temp. Gen 2 ambient sensor is rated to 900F peak (datasheet,
+// verified 2026-12-14) vs our 499F max target, so no target clamp needed.
+
+static int s_pid_source = 0;
+
+static void pid_source_persist(int src)
+{
+    nvs_handle_t h;
+    if (nvs_open(NVS_NAMESPACE, NVS_READWRITE, &h) == ESP_OK) {
+        nvs_set_u8(h, "pid_src", (uint8_t)src);
+        nvs_commit(h);
+        nvs_close(h);
+    }
+}
+
+int grill_state_get_pid_source(void)
+{
+    return s_pid_source;
+}
+
+bool grill_state_set_pid_source(int src)
+{
+    if (src != 0 && (src < WIRELESS_SLOT_BASE || src >= NUM_MEAT_PROBES))
+        return false;
+    grill_state_lock();
+    bool off = (s_state.mode == GRILL_MODE_OFF);
+    if (off) {
+        s_pid_source = src;
+        s_state.pidsrc_alarm = ALARM_IDLE;   // fresh selection, fresh life
+    }
+    grill_state_unlock();
+    if (!off) {
+        ESP_LOGW(TAG, "PID source change refused — grill is running");
+        return false;
+    }
+    pid_source_persist(src);
+    char lbl[8] = "RTD";
+    if (src >= WIRELESS_SLOT_BASE) grill_state_probe_label(src, lbl, sizeof(lbl));
+    ESP_LOGI(TAG, "PID control source: %s", src == 0 ? "Grill RTD (wired)" : lbl);
+    return true;
+}
+
+bool grill_state_pid_source_fallback(void)
+{
+    bool fell = false;
+    grill_state_lock();
+    if (s_pid_source >= WIRELESS_SLOT_BASE) {
+        s_pid_source = 0;
+        s_state.pidsrc_alarm = ALARM_ACTIVE;
+        s_state.grill_temp = s_state.grill_rtd_temp;   // instant, not next scan
+        fell = true;
+    }
+    grill_state_unlock();
+    if (fell) {
+        pid_source_persist(0);   // dropped link never silently resumes authority
+        ESP_LOGE(TAG, "SAFETY: wireless PID source stale — fell back to grill RTD");
+    }
+    return fell;
+}
+
+static void pid_source_load_from_nvs(void)
+{
+    nvs_handle_t h;
+    uint8_t s = 0;
+    if (nvs_open(NVS_NAMESPACE, NVS_READONLY, &h) == ESP_OK) {
+        nvs_get_u8(h, "pid_src", &s);
+        nvs_close(h);
+    }
+    s_pid_source = (s == 0 || (s >= WIRELESS_SLOT_BASE && s < NUM_MEAT_PROBES))
+                       ? (int)s : 0;
 }
 
 // --- Power-loss cook resume ---

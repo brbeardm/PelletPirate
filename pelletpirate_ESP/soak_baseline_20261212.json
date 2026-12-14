@@ -1,0 +1,58 @@
+﻿{
+    "combustion":  {
+                       "enabled":  true,
+                       "probes":  [
+                                      {
+                                          "serial":  "10021721",
+                                          "num":  1,
+                                          "mode":  "Normal",
+                                          "core_f":  73.9,
+                                          "ambient_f":  74.6,
+                                          "surface_f":  74.0,
+                                          "batt_low":  0,
+                                          "rssi":  -41,
+                                          "direct":  4,
+                                          "repeated":  41,
+                                          "hop":  1,
+                                          "age_s":  4,
+                                          "overheat":  0
+                                      },
+                                      {
+                                          "serial":  "30303154",
+                                          "num":  1,
+                                          "mode":  "Normal",
+                                          "core_f":  369.0,
+                                          "ambient_f":  -4.0,
+                                          "surface_f":  58.3,
+                                          "batt_low":  0,
+                                          "rssi":  -40,
+                                          "direct":  0,
+                                          "repeated":  77,
+                                          "hop":  1,
+                                          "age_s":  4,
+                                          "overheat":  0
+                                      },
+                                      {
+                                          "serial":  "10022129",
+                                          "num":  2,
+                                          "mode":  "Normal",
+                                          "core_f":  74.0,
+                                          "ambient_f":  74.0,
+                                          "surface_f":  74.4,
+                                          "batt_low":  0,
+                                          "rssi":  -40,
+                                          "direct":  4,
+                                          "repeated":  48,
+                                          "hop":  1,
+                                          "age_s":  1,
+                                          "overheat":  0
+                                      }
+                                  ],
+                       "heap_free":  52167,
+                       "heap_min":  50291
+                   },
+    "addr":  "192.168.1.77",
+    "fw":  "5.1.0",
+    "rssi_wifi":  -73,
+    "taken":  "2026-12-12T20:59:43.9446827-06:00"
+}

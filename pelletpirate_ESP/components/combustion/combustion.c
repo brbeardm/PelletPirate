@@ -1,4 +1,4 @@
-// Combustion Inc wireless probe receiver — rung 1 bench scan (observer only).
+// Combustion Inc wireless probe receiver — rung 2 (grill_state feeder).
 //
 // Protocol re-verified 2026-12-12 against the official spec repo
 // (combustion-inc/combustion-documentation, probe_ble_specification.rst +
@@ -23,9 +23,11 @@
 // window / 300 ms interval ≈ 17%) so WiFi keeps the radio most of the time —
 // effective update lands at ~1-2 s per probe, comparable to the 2 s RTD loop.
 //
-// Rung-1 acceptance instrumentation: internal-heap free logged before/after
-// BLE init and in every 5 s status line, alongside per-probe direct/repeated
-// ad rates. Soak = hours of this + live web UI with zero WiFi drops.
+// Ghost filter (admission-critical, spec §3): the WiFi Display's own MeatNet
+// beacon parses as a plausible "probe" (ASCII serial like 30303154, sentinel
+// temps) but only ever arrives as a NON-direct ad. A serial becomes
+// admissible — eligible for the discovered list and for data — only after
+// at least one direct (product type 1) ad, or if it was already activated.
 
 #include "combustion.h"
 #include "sdkconfig.h"
@@ -43,11 +45,14 @@ static const char *TAG = "combustion";
 #include "freertos/semphr.h"
 #include "esp_timer.h"
 #include "esp_heap_caps.h"
+#include "nvs.h"
 #include "nimble/nimble_port.h"
 #include "nimble/nimble_port_freertos.h"
 #include "host/ble_hs.h"
 #include "host/ble_hs_adv.h"
 #include "host/ble_gap.h"
+#include "grill_state.h"
+#include "cooklog.h"
 
 #define COMB_VENDOR_ID      0x09C7
 #define COMB_PAYLOAD_MIN    22        // through battery/virtual byte
@@ -55,10 +60,15 @@ static const char *TAG = "combustion";
 
 #define MAX_TRACKED         8         // registry slots (fleet grows to 4)
 #define LOG_PERIOD_MS       5000
+#define FEED_PERIOD_MS      1000
+#define STALE_SEC           30        // online = ad within this (spec §4)
+#define DISCOVER_FRESH_SEC  120       // discovered list: heard this recently
 
 // Passive scan duty cycle, units of 0.625 ms
 #define SCAN_ITVL           480       // 300 ms
 #define SCAN_WINDOW         80        // 50 ms
+
+#define NVS_NS              "combw"   // bindings + sticky W numbers
 
 typedef struct {
     uint32_t serial;                  // little-endian u32 of payload[1..4]
@@ -79,6 +89,15 @@ static comb_probe_t s_reg[MAX_TRACKED];
 static int s_reg_count;
 static SemaphoreHandle_t s_lock;
 static uint32_t s_ads_dropped;        // 0x09C7 ads rejected (short/garbled)
+
+// Activated bindings: wireless slot index 0-3 -> grill_state slot 4-7.
+// serial 0 = free. wnum is the sticky user-facing W number.
+typedef struct {
+    uint32_t serial;
+    uint8_t  wnum;
+} comb_bind_t;
+static comb_bind_t s_bind[NUM_WIRELESS_PROBES];
+static uint8_t s_wnext = 1;           // next W number to mint
 
 static const char *mode_name(uint8_t m)
 {
@@ -101,6 +120,21 @@ static uint16_t temp13(const uint8_t *d, int idx)
 }
 
 static inline float c_to_f(float c) { return c * 1.8f + 32.0f; }
+
+static int bind_slot_of(uint32_t serial)
+{
+    for (int i = 0; i < NUM_WIRELESS_PROBES; i++)
+        if (s_bind[i].serial == serial) return i;
+    return -1;
+}
+
+// Admissible = can be shown/activated/fed: heard direct at least once,
+// or already activated (a bound probe temporarily reaching us only via
+// the Display must keep flowing). Caller holds s_lock.
+static bool admissible(const comb_probe_t *e)
+{
+    return e->n_direct > 0 || bind_slot_of(e->serial) >= 0;
+}
 
 static void parse_ad(const uint8_t *p, uint8_t len, int8_t rssi)
 {
@@ -212,8 +246,230 @@ static void host_task(void *param)
     nimble_port_freertos_deinit();
 }
 
-// 5 s soak logger: per-probe parse + ad rates + heap. This console stream
-// IS the rung-1 bench record — capture it during the multi-hour soak.
+// --- Bindings persistence -------------------------------------------------
+// combw namespace: ser0..ser3 + wn0..wn3 (slot bindings), wnext (next W
+// number to mint), rXXXXXXXX (W-number reservation for forgotten serials —
+// re-activating a probe restores the label the user red-dotted it with).
+
+static void bind_save(void)
+{
+    nvs_handle_t h;
+    if (nvs_open(NVS_NS, NVS_READWRITE, &h) != ESP_OK) return;
+    for (int i = 0; i < NUM_WIRELESS_PROBES; i++) {
+        char k[8];
+        snprintf(k, sizeof(k), "ser%d", i);
+        nvs_set_u32(h, k, s_bind[i].serial);
+        snprintf(k, sizeof(k), "wn%d", i);
+        nvs_set_u8(h, k, s_bind[i].wnum);
+    }
+    nvs_set_u8(h, "wnext", s_wnext);
+    nvs_commit(h);
+    nvs_close(h);
+}
+
+static void bind_load(void)
+{
+    nvs_handle_t h;
+    if (nvs_open(NVS_NS, NVS_READONLY, &h) != ESP_OK) return;
+    for (int i = 0; i < NUM_WIRELESS_PROBES; i++) {
+        char k[8];
+        snprintf(k, sizeof(k), "ser%d", i);
+        nvs_get_u32(h, k, &s_bind[i].serial);
+        snprintf(k, sizeof(k), "wn%d", i);
+        nvs_get_u8(h, k, &s_bind[i].wnum);
+    }
+    nvs_get_u8(h, "wnext", &s_wnext);
+    if (s_wnext == 0) s_wnext = 1;
+    nvs_close(h);
+}
+
+static uint8_t wnum_reserved(uint32_t serial)
+{
+    char k[12];
+    snprintf(k, sizeof(k), "r%08" PRIX32, serial);
+    uint8_t wn = 0;
+    nvs_handle_t h;
+    if (nvs_open(NVS_NS, NVS_READONLY, &h) == ESP_OK) {
+        nvs_get_u8(h, k, &wn);
+        nvs_close(h);
+    }
+    return wn;
+}
+
+static void wnum_reserve(uint32_t serial, uint8_t wnum)
+{
+    char k[12];
+    snprintf(k, sizeof(k), "r%08" PRIX32, serial);
+    nvs_handle_t h;
+    if (nvs_open(NVS_NS, NVS_READWRITE, &h) == ESP_OK) {
+        nvs_set_u8(h, k, wnum);
+        nvs_commit(h);
+        nvs_close(h);
+    }
+}
+
+int combustion_activate(uint32_t serial)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    comb_probe_t *e = NULL;
+    for (int i = 0; i < s_reg_count; i++)
+        if (s_reg[i].serial == serial) { e = &s_reg[i]; break; }
+    if (!e || !admissible(e)) {       // unknown or ghost: never activatable
+        xSemaphoreGive(s_lock);
+        return -1;
+    }
+    if (bind_slot_of(serial) >= 0) {  // already active: idempotent
+        int s = bind_slot_of(serial);
+        xSemaphoreGive(s_lock);
+        return WIRELESS_SLOT_BASE + s;
+    }
+    int slot = -1;
+    for (int i = 0; i < NUM_WIRELESS_PROBES; i++)
+        if (s_bind[i].serial == 0) { slot = i; break; }
+    if (slot < 0) {
+        xSemaphoreGive(s_lock);
+        return -2;                    // concurrent-active cap (4) reached
+    }
+    uint8_t wn = wnum_reserved(serial);
+    if (wn == 0) wn = s_wnext++;
+    s_bind[slot].serial = serial;
+    s_bind[slot].wnum = wn;
+    xSemaphoreGive(s_lock);
+
+    wnum_reserve(serial, wn);
+    bind_save();
+
+    grill_state_lock();
+    probe_state_t *p = &grill_state_get()->probes[WIRELESS_SLOT_BASE + slot];
+    p->serial = serial;
+    p->wnum = wn;
+    p->online = false;                // feeder promotes it within a second
+    grill_state_unlock();
+
+    ESP_LOGI(TAG, "ACTIVATED %08" PRIX32 " as W%u (slot %d)",
+             serial, wn, WIRELESS_SLOT_BASE + slot);
+    cooklog_event("user", "WPROBE W%u ACTIVATED (%08" PRIX32 ")", wn, serial);
+    return WIRELESS_SLOT_BASE + slot;
+}
+
+bool combustion_forget(uint32_t serial)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    int slot = bind_slot_of(serial);
+    uint8_t wn = (slot >= 0) ? s_bind[slot].wnum : 0;
+    if (slot >= 0) {
+        s_bind[slot].serial = 0;
+        s_bind[slot].wnum = 0;
+    }
+    xSemaphoreGive(s_lock);
+    if (slot < 0) return false;
+    bind_save();
+
+    int gslot = WIRELESS_SLOT_BASE + slot;
+    // A forgotten probe can't stay the PID driver. While Off this is a
+    // clean deselect; mid-cook it's a fallback (red alarm, copper takes over).
+    if (grill_state_get_pid_source() == gslot) {
+        if (!grill_state_set_pid_source(0))
+            grill_state_pid_source_fallback();
+    }
+
+    grill_state_lock();
+    probe_state_t *p = &grill_state_get()->probes[gslot];
+    p->enabled = false;
+    p->online = false;
+    p->serial = 0;
+    p->wnum = 0;
+    p->target_temp = 0;
+    p->alarm_temp = 0;
+    p->food_type[0] = '\0';
+    p->alarm_type[0] = '\0';
+    grill_state_save_to_nvs();
+    grill_state_unlock();
+
+    ESP_LOGI(TAG, "FORGOT W%u (%08" PRIX32 ")", wn, serial);
+    cooklog_event("user", "WPROBE W%u FORGOTTEN", wn);
+    return true;
+}
+
+// --- Feeder: registry -> grill_state, staleness, events, PID fallback -----
+
+static void feed_task(void *arg)
+{
+    bool prev_online[NUM_WIRELESS_PROBES] = { false };
+    bool prev_batt[NUM_WIRELESS_PROBES] = { false };
+
+    while (1) {
+        vTaskDelay(pdMS_TO_TICKS(FEED_PERIOD_MS));
+        int64_t now = esp_timer_get_time();
+
+        for (int i = 0; i < NUM_WIRELESS_PROBES; i++) {
+            xSemaphoreTake(s_lock, portMAX_DELAY);
+            uint32_t serial = s_bind[i].serial;
+            uint8_t wnum = s_bind[i].wnum;
+            comb_probe_t snap = { 0 };
+            bool have = false;
+            if (serial != 0) {
+                for (int r = 0; r < s_reg_count; r++) {
+                    if (s_reg[r].serial == serial) {
+                        snap = s_reg[r];
+                        have = true;
+                        break;
+                    }
+                }
+            }
+            xSemaphoreGive(s_lock);
+
+            int gslot = WIRELESS_SLOT_BASE + i;
+            bool online = have &&
+                          (now - snap.last_seen_us) < STALE_SEC * 1000000LL;
+
+            grill_mode_t mode;
+            grill_state_lock();
+            grill_state_t *gs = grill_state_get();
+            probe_state_t *p = &gs->probes[gslot];
+            mode = gs->mode;
+            p->serial = serial;
+            p->wnum = wnum;
+            p->online = online;
+            if (online) {
+                p->rssi = snap.rssi;
+                p->batt_low = snap.batt_low;
+                if (snap.mode == 0) {   // Normal mode only — Instant Read /
+                                        // Error ads are presence, not data
+                    p->current_temp = c_to_f(snap.temps_c[snap.vcore]);
+                    p->ambient_temp = c_to_f(snap.temps_c[snap.vamb]);
+                }
+            }
+            grill_state_unlock();
+
+            // Lifecycle events (outside the state lock; cooklog takes it)
+            if (serial != 0 && online != prev_online[i]) {
+                cooklog_event("auto", "WPROBE W%u %s", wnum,
+                              online ? "JOINED" : "LOST");
+            }
+            bool batt = online && snap.batt_low;
+            if (batt && !prev_batt[i]) {
+                cooklog_event("auto", "WPROBE W%u BATT LOW", wnum);
+            }
+            prev_online[i] = (serial != 0) ? online : false;
+            prev_batt[i] = batt;
+
+            // Wireless PID source stale mid-run -> instant copper fallback.
+            // (While Off, a probe going back on the charger is normal life,
+            // not a safety event — no alarm.)
+            if (!online && mode != GRILL_MODE_OFF &&
+                grill_state_get_pid_source() == gslot) {
+                if (grill_state_pid_source_fallback()) {
+                    cooklog_event("auto",
+                                  "PID SOURCE W%u LOST - fell back to Grill RTD",
+                                  wnum);
+                }
+            }
+        }
+    }
+}
+
+// 5 s soak logger: per-probe parse + ad rates + heap (bench record keeper)
 static void log_task(void *arg)
 {
     uint32_t pv_direct[MAX_TRACKED] = {0}, pv_repeat[MAX_TRACKED] = {0};
@@ -226,6 +482,8 @@ static void log_task(void *arg)
         int n = s_reg_count;
         comb_probe_t snap[MAX_TRACKED];
         memcpy(snap, s_reg, sizeof(snap));
+        bool adm[MAX_TRACKED];
+        for (int i = 0; i < n; i++) adm[i] = admissible(&s_reg[i]);
         uint32_t dropped = s_ads_dropped;
         xSemaphoreGive(s_lock);
 
@@ -239,18 +497,14 @@ static void log_task(void *arg)
             ESP_LOGI(TAG,
                 "%08" PRIX32 " #%u %s core=%.1fF(T%u) amb=%.1fF(T%u) "
                 "surf=%.1fF(T%u) batt=%s rssi=%d ads=%.1f/s+%.1f/s rep "
-                "hop=%u age=%ds%s",
+                "hop=%u age=%ds%s%s",
                 e->serial, e->probe_num, mode_name(e->mode),
                 c_to_f(e->temps_c[e->vcore]), e->vcore + 1,
                 c_to_f(e->temps_c[e->vamb]), e->vamb + 1,
                 c_to_f(e->temps_c[e->vsurf]), e->vsurf + 1,
                 e->batt_low ? "LOW" : "OK", e->rssi, dps, rps,
-                e->hop, age_s, e->overheat ? " OVERHEAT" : "");
-            ESP_LOGD(TAG,
-                "%08" PRIX32 " raw C: %.1f %.1f %.1f %.1f %.1f %.1f %.1f %.1f",
-                e->serial, e->temps_c[0], e->temps_c[1], e->temps_c[2],
-                e->temps_c[3], e->temps_c[4], e->temps_c[5], e->temps_c[6],
-                e->temps_c[7]);
+                e->hop, age_s, e->overheat ? " OVERHEAT" : "",
+                adm[i] ? "" : " GHOST");
         }
         ESP_LOGI(TAG, "heap internal free=%u min=%u largest=%u dropped=%" PRIu32,
             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
@@ -263,6 +517,18 @@ static void log_task(void *arg)
 void combustion_init(void)
 {
     s_lock = xSemaphoreCreateMutex();
+    bind_load();
+
+    // Restore sticky identities into grill_state before the first ad so the
+    // UIs can label configured-but-not-yet-seen wireless probes correctly
+    grill_state_lock();
+    for (int i = 0; i < NUM_WIRELESS_PROBES; i++) {
+        probe_state_t *p = &grill_state_get()->probes[WIRELESS_SLOT_BASE + i];
+        p->serial = s_bind[i].serial;
+        p->wnum = s_bind[i].wnum;
+        p->online = false;
+    }
+    grill_state_unlock();
 
     ESP_LOGI(TAG, "pre-BLE internal heap free=%u min=%u largest=%u",
              (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
@@ -286,30 +552,90 @@ void combustion_init(void)
              (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
 
     xTaskCreate(log_task, "comb_log", 4096, NULL, 3, NULL);
+    xTaskCreate(feed_task, "comb_feed", 4096, NULL, 4, NULL);
+}
+
+// --- Enumeration + JSON ----------------------------------------------------
+
+static void fill_info(combustion_probe_info_t *o, const comb_probe_t *e,
+                      int slot, uint8_t wnum, int64_t now)
+{
+    memset(o, 0, sizeof(*o));
+    o->slot = slot;
+    o->wnum = wnum;
+    if (e) {
+        o->serial = e->serial;
+        o->core_f = c_to_f(e->temps_c[e->vcore]);
+        o->ambient_f = c_to_f(e->temps_c[e->vamb]);
+        o->rssi = e->rssi;
+        o->batt_low = e->batt_low;
+        o->online = (now - e->last_seen_us) < STALE_SEC * 1000000LL;
+        o->age_s = (int)((now - e->last_seen_us) / 1000000);
+    } else {
+        o->age_s = -1;
+    }
+}
+
+int combustion_get_bound(combustion_probe_info_t *out, int max)
+{
+    int64_t now = esp_timer_get_time();
+    int count = 0;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    for (int i = 0; i < NUM_WIRELESS_PROBES && count < max; i++) {
+        if (s_bind[i].serial == 0) continue;
+        comb_probe_t *e = NULL;
+        for (int r = 0; r < s_reg_count; r++)
+            if (s_reg[r].serial == s_bind[i].serial) { e = &s_reg[r]; break; }
+        fill_info(&out[count], e, WIRELESS_SLOT_BASE + i, s_bind[i].wnum, now);
+        out[count].serial = s_bind[i].serial;   // even if never seen this boot
+        count++;
+    }
+    xSemaphoreGive(s_lock);
+    return count;
+}
+
+int combustion_get_discovered(combustion_probe_info_t *out, int max)
+{
+    int64_t now = esp_timer_get_time();
+    int count = 0;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    for (int i = 0; i < s_reg_count && count < max; i++) {
+        comb_probe_t *e = &s_reg[i];
+        if (!admissible(e)) continue;                    // ghost filter
+        if (bind_slot_of(e->serial) >= 0) continue;      // already active
+        if ((now - e->last_seen_us) > DISCOVER_FRESH_SEC * 1000000LL) continue;
+        fill_info(&out[count], e, -1, wnum_reserved(e->serial), now);
+        count++;
+    }
+    xSemaphoreGive(s_lock);
+    return count;
 }
 
 int combustion_status_json(char *buf, size_t len)
 {
-    int64_t now = esp_timer_get_time();
-    int off = snprintf(buf, len, "{\"enabled\":true,\"probes\":[");
+    combustion_probe_info_t bound[NUM_WIRELESS_PROBES], found[MAX_TRACKED];
+    int nb = combustion_get_bound(bound, NUM_WIRELESS_PROBES);
+    int nf = combustion_get_discovered(found, MAX_TRACKED);
 
-    xSemaphoreTake(s_lock, portMAX_DELAY);
-    for (int i = 0; i < s_reg_count; i++) {
-        comb_probe_t *e = &s_reg[i];
+    int off = snprintf(buf, len, "{\"enabled\":true,\"bound\":[");
+    for (int i = 0; i < nb; i++) {
+        combustion_probe_info_t *o = &bound[i];
         off += snprintf(buf + off, len > (size_t)off ? len - off : 0,
-            "%s{\"serial\":\"%08" PRIX32 "\",\"num\":%u,\"mode\":\"%s\","
-            "\"core_f\":%.1f,\"ambient_f\":%.1f,\"surface_f\":%.1f,"
-            "\"batt_low\":%u,\"rssi\":%d,\"direct\":%" PRIu32
-            ",\"repeated\":%" PRIu32 ",\"hop\":%u,\"age_s\":%d,"
-            "\"overheat\":%u}",
-            i ? "," : "", e->serial, e->probe_num, mode_name(e->mode),
-            c_to_f(e->temps_c[e->vcore]), c_to_f(e->temps_c[e->vamb]),
-            c_to_f(e->temps_c[e->vsurf]), e->batt_low, e->rssi,
-            e->n_direct, e->n_repeat, e->hop,
-            (int)((now - e->last_seen_us) / 1000000), e->overheat);
+            "%s{\"slot\":%d,\"wn\":%u,\"sn\":\"%08" PRIX32 "\",\"core\":%.1f,"
+            "\"amb\":%.1f,\"rssi\":%d,\"bl\":%d,\"on\":%d,\"age\":%d}",
+            i ? "," : "", o->slot, o->wnum, o->serial,
+            o->core_f, o->ambient_f, o->rssi,
+            o->batt_low ? 1 : 0, o->online ? 1 : 0, o->age_s);
     }
-    xSemaphoreGive(s_lock);
-
+    off += snprintf(buf + off, len > (size_t)off ? len - off : 0,
+                    "],\"found\":[");
+    for (int i = 0; i < nf; i++) {
+        combustion_probe_info_t *o = &found[i];
+        off += snprintf(buf + off, len > (size_t)off ? len - off : 0,
+            "%s{\"sn\":\"%08" PRIX32 "\",\"wn\":%u,\"core\":%.1f,"
+            "\"rssi\":%d,\"age\":%d}",
+            i ? "," : "", o->serial, o->wnum, o->core_f, o->rssi, o->age_s);
+    }
     off += snprintf(buf + off, len > (size_t)off ? len - off : 0,
         "],\"heap_free\":%u,\"heap_min\":%u}",
         (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
@@ -326,7 +652,15 @@ void combustion_init(void)
 
 int combustion_status_json(char *buf, size_t len)
 {
-    return snprintf(buf, len, "{\"enabled\":false,\"probes\":[]}");
+    return snprintf(buf, len,
+                    "{\"enabled\":false,\"bound\":[],\"found\":[]}");
 }
+
+int combustion_activate(uint32_t serial) { (void)serial; return -1; }
+bool combustion_forget(uint32_t serial) { (void)serial; return false; }
+int combustion_get_bound(combustion_probe_info_t *out, int max)
+{ (void)out; (void)max; return 0; }
+int combustion_get_discovered(combustion_probe_info_t *out, int max)
+{ (void)out; (void)max; return 0; }
 
 #endif

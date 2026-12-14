@@ -1,9 +1,11 @@
 # Combustion Inc Wireless Probes — Feature Spec (V5)
 
-**Status: PLANNED — no code yet.** Agreed in planning session 2026-12-01. Hardware
-ordered: **2× Combustion Inc Predictive Thermometer (Gen 2) + WiFi Display** (no
-Booster), arriving early Dec 2026. Fleet grows to 4 probes later. Implementation
-begins when probes are in hand.
+**Status: IN BUILD.** Spec agreed 2026-12-01. Rung 1 (bench scan) **PASSED
+2026-12-12** + ~11h WiFi/BLE soak clean; web tab restructure + expanded wired
+probe cards committed 2026-12-13 (`181485c`, `33a192b`). **Discovery/admission
+and dynamic-roster model REVISED 2026-12-14** (§3, §4, §7) — supersedes
+pair-from-menu. Hardware in hand: **2× Combustion Inc Predictive Thermometer
+(Gen 2) + WiFi Display** (no Booster). Fleet grows to 4 probes later.
 
 **Confirmed: firmware-only feature.** The probes are BLE devices; the ESP32-S3-WROOM-1
 radio + antenna already on V5 handles everything. No PCB/circuit changes. ("WiFi" in
@@ -73,29 +75,65 @@ New component `components/combustion`:
 RAM: +4 probes ≈ ~2.5KB state/graph growth — fine, but counts in the heap budget
 (§8).
 
-## 3. Pairing & binding — pair-from-menu (DECIDED)
+## 3. Discovery & admission — auto-enumerate + one-tap ack
+*(REVISED 2026-12-14 — supersedes the original pair-from-menu/slot-assignment
+design, agreed with user.)*
 
-No auto-bind. Explicit pairing, sticky by serial:
+Core fact that shapes this section: **scanning IS the data link.** v1 is
+broadcast-only (no GATT connection) — the temperatures arrive as advertisements,
+so stopping the scanner means the probes go dark. There is therefore **no
+discovery cutoff and no "pairing window" to time** — not at cook start, not
+ever while powered. The gate is *admission to the roster*, not radio listening.
 
-- Registry tracks every 0x09C7 serial heard, bound or not.
-- **Settings → Wireless Probes** (LCD + web parity): list of discovered unbound
-  probes ("CP-xxxxxxxx  212.4°F  batt OK  RSSI −61") → user assigns to a free
-  wireless slot. Binding (serial → slot) persists in **NVS**; probe keeps its
-  slot forever, across cooks and reboots, regardless of which probes show up.
-- Same screen: bound-probe list with battery/signal/last-seen + **Forget** /
-  reassign.
-- Pairing allowed anytime (it's only a mapping); enabling for a cook follows the
-  normal probe-setup flow.
+- Registry tracks every 0x09C7 probe serial heard (ghost-beacon-filtered — see
+  open items; the Display's own MeatNet beacon must never reach this list).
+- **Wireless admission = one-time ack.** A never-before-seen serial surfaces as
+  "new probe detected" in the PROBES area (web + LCD) with live temp + RSSI;
+  one tap/click activates it. This is the guard a time cutoff was going to
+  provide: no neighbor's/guest's probe and no ghost beacon silently joins the
+  cook display or the CSV. Cost: one tap per probe, once, ever.
+- **W numbers are sticky to serials in NVS, assigned in first-ever-seen
+  order.** W1 is always the same physical probe across cooks and reboots
+  (user marks probes with red dots — labels must not reshuffle). Labels are
+  unbounded over the years (W5, W6, … as the fleet is replaced/grown);
+  **concurrent-active cap = 4** (matches current fleet, CSV w1–w4/a1–a4
+  columns, and the LCD grid's realistic worst case).
+- **Known (previously acked) serials rejoin silently, anytime — including
+  mid-cook.** Ribs at hour 3: wake W3 off the charger, its card appears,
+  configure, done. Cooklog records the join (§4).
+- **Forget** (PROBES tab): clears the NVS ack; serial reverts to
+  needs-ack-on-next-sight. W number stays reserved to the serial.
+- **Wired admission = plugging in.** Physically seating a connector in your
+  own board IS the consent — no ack step for wired probes.
 
-## 4. Presence & staleness
+## 4. Presence, staleness & the unified probe lifecycle
+*(REVISED 2026-12-14 — now covers wired AND wireless.)*
 
-- `online` = ad (direct or repeated) seen within **~30s** (tune on bench).
-- Offline + bound: UI shows the slot grayed with "--".
-- Offline + **enabled during an active cook**: red-class alarm + **Pushover**
-  ("Wireless probe 6 lost — battery?"). Re-arms on recovery like grill alarms.
-- Battery-low flag: banner + Pushover once per cook.
-- Cooklog events: `WPROBE <slot> FOUND / LOST / BATT LOW` (mirrors RTD
-  FAULT/OK audit pattern).
+Every meat probe, wired or wireless, moves through the same lifecycle:
+**detected → active → stale/offline**. Only the admission rule differs (§3).
+One model, one set of UI states, one alert policy.
+
+- **Wired presence** comes free from the MAX31865: the driver already
+  discriminates "jack empty" (D7 high-threshold fault) from a reading probe.
+  Presence = consecutive valid readings on the jack. Honest caveat: "plugged
+  in" is all we can sense — a probe left plugged in between cooks will show a
+  card reading ambient. The contract is: **unplug it to hide it.**
+- **Wireless presence** = ad (direct or Display-repeated) seen within **~30s**
+  (tune from bench data).
+- **Asymmetric appear/disappear timing** (the part naive implementations get
+  wrong):
+  - **Appear fast:** a couple of consecutive valid reads/ads → card on the
+    dashboard within seconds, so the plug-it-in-then-configure-it flow feels
+    immediate (configure-on-arrival).
+  - **Disappear slow and loud:** an *unconfigured* probe that goes dark
+    quietly leaves the dashboard after a long timeout. A *configured* probe
+    (name/target/alarm set, cook active) that goes dark **grays out and raises
+    a red-class alarm + Pushover ("probe lost — battery? fell out?") — it
+    NEVER silently vanishes.** Re-arms on recovery like grill alarms.
+- Battery-low flag (wireless): banner + Pushover once per cook.
+- Cooklog events: `PROBE <id> JOINED / LOST / BATT LOW` — wired and wireless
+  alike (mirrors the RTD FAULT/OK audit pattern). Mid-cook joins anchor that
+  probe's start-temp/progress/graph trace at join time.
 
 ## 5. PID driver selection with wired fallback (DECIDED)
 
@@ -107,7 +145,7 @@ Principle: **control loop selectable, safety chain pinned to copper.**
 - New setting **PID Control Source** — separate from the existing grill-jack
   setting (that one answers "which jack carries the grill RTD" = wiring fact;
   this one answers "which sensor does PID chase" = preference):
-  - Options: Grill RTD (default) + any **bound** wireless probe (dynamic list).
+  - Options: Grill RTD (default) + any **acked** wireless probe (§3; dynamic list).
   - Changeable **only while Off** (same rule as grill jack today).
   - Wireless source uses the probe's **virtual ambient** sensor.
 - **Auto-fallback**: wireless driver stale past timeout mid-cook → PID instantly
@@ -142,21 +180,39 @@ against the wired grill channel.
 - Implementation notes: bump `ROW_MAX` 160 → 256; grow the `pcols` buffer;
   per-cook analysis (mean delta, dropout count) stays offline in
   `tools/` scripts, not firmware.
-- Column naming ties to **slot numbers W1–W4**, stable across cooks via sticky
-  binding (§3) — so a season of CSVs tracks each physical probe.
+- Column naming ties to **W numbers**, stable across cooks via the sticky
+  serial→W# mapping (§3) — so a season of CSVs tracks each physical probe.
+  (Holds 1:1 while the fleet ≤ 4 labels; revisit column mapping if the fleet
+  ever grows past W4.)
 
-## 7. UI — DESIGN LOCKED 2026-12-12 (bench session with user)
+## 7. UI — DESIGN LOCKED 2026-12-12, roster model REVISED 2026-12-14
 
-**Shared model:** wireless slots are **W1–W4** everywhere (user-facing + CSV
-w/a columns). No color chips — user's probes are both yellow; he marks them
-physically (red dots). Color ID still parsed/logged, just not rendered.
+**Shared model:** wireless probes are **W-numbers** everywhere (user-facing +
+CSV w/a columns); wired naming is **P1 = grill, P2–P5 = wired meat jacks**.
+No color chips — user's probes are both yellow; he marks them physically
+(red dots). Color ID still parsed/logged, just not rendered.
+
+**Dynamic roster (supersedes static slots):** the dashboard is a roster of
+*active* probes, not a fixed grid — **no permanent "---" placeholder cards.**
+- **P1 grill is always the hero** (never a card; safety chain lives here).
+- Wired meat jacks **P2–P5 appear only while actively reporting** (plugged in,
+  valid readings — §4) and disappear per the §4 lifecycle rules.
+- **Wireless sorts first:** active cards render W-order then P-order
+  (W1 W2 W3 W4 P2 P3 …). If you bought wireless probes, the ones in the meat
+  outrank the spares.
+- Realistic worst case today: 4 wireless + 2 wired (user typically runs
+  P2/P3 + W1–W4) = exactly 6 cards = one full LCD grid, no paging.
+- Configuration follows arrival: probe appears → tap its card / entry → set
+  name, target, alarm. The web PROBES tab additionally allows config-ahead
+  on anything it lists (§ below).
 
 ### LCD Cook Dashboard — 2×3 probe card grid (replaces 3-rows-per-probe)
 
 - Hero compresses to ONE line: grill `current° → target°` + mode + alarm
   banner space. Temps stay top-left.
 - Below: **2 columns × 3 rows of probe cards** (6 on screen), filled by
-  *active* probes (enabled, or wireless-online) in slot order. Card anatomy:
+  *active* probes in roster order (wireless first — see dynamic-roster rules
+  above). Card anatomy:
   ```
   ┌─ P1 Brisket ───────────┐   row 1: slot + meat
   │ 163°→203°→ET 2:40      │   row 2: current → target → ETA (h:mm)
@@ -181,19 +237,25 @@ that actually uses the viewport (CSS grid, cards flow: 4-5 across desktop,
 
 Top nav (frequency-ordered): **COOK | PROBES | GRAPHS | PROGRAMS | LOGS |
 SETTINGS**
-- COOK: grill hero + same card model as LCD (same anatomy, same W labels);
-  web card adds last-hour sparkline + tap-to-edit target.
-- PROBES: all 8 slots' config + wireless pairing panel (discovered list
-  shows LIVE temps — pinch-the-tip-to-identify; pair/forget/reassign).
+- COOK: grill hero + same roster model as LCD (same card mental model, same
+  W/P labels, wireless-first order) — but NOT the same compression: LCD stays
+  the tight 3-row telegram; web cards use their room (big temp, start→target
+  progress bar, ETA + wall-clock finish, climb rate, full-word alarm line,
+  sparkline, tap-to-edit target). *(Shipped for wired probes in `33a192b`.)*
+- PROBES: everything, active or not — wired jacks P2–P5 with plugged/empty
+  status (config-ahead allowed), acked wireless probes with battery/RSSI/
+  last-seen + **Forget**, and newly discovered serials with LIVE temps
+  (pinch-the-tip-to-identify) + one-tap **Activate** (§3 admission).
 - GRAPHS: existing graph, full viewport, per-probe toggles.
 - PROGRAMS: cook programs + profiles together.
 - LOGS: cook log browser/download (promoted — it's the rung 1-4 evaluation
   workflow).
 - SETTINGS: Pushover, hopper cal, WiFi, OTA/version.
 
-**Build order:** (1) web tab restructure, zero behavior change, verify;
-(2) responsive COOK card grid for wired probes; (3) rung 2 proper — both
-surfaces' wireless UI in the same release. Headroom note: post heap-fix
+**Build order:** (1) ✅ web tab restructure, zero behavior change (`181485c`);
+(2) ✅ responsive COOK card grid for wired probes (`33a192b`); (3) rung 2
+proper — both surfaces' wireless UI + dynamic roster + admission model in the
+same release. Headroom note: post heap-fix
 (LVGL pool → PSRAM via ui/linker.lf) UI work costs PSRAM/flash only
 (8MB/1.2MB free), not the ~52KB internal steady-state margin.
 
@@ -223,17 +285,20 @@ rehearsal before integration** (§9 rung 1).
 
 ## 9. Build order (each rung independently testable)
 
-1. **Bench scan rehearsal** (probes in hand, before any integration):
-   NimBLE observer + parser on an S3 board with WiFi + web server live. Log both
-   probes' parsed temps (all 8 sensors + virtual mapping), accept
-   Display-repeated ads, record heap delta + coex stats.
-   **Acceptance: zero WiFi drops over a multi-hour soak, web responsive,
-   internal-heap margin measured and acceptable, parsed temps sane vs the
-   Combustion app.**
-2. **grill_state extension + web UI**: NUM_MEAT_PROBES→8, source/online/binding
-   model, pair-from-menu on web, scanner feeds slots 4–7, staleness engine.
-3. **LCD + cooklog + alerts**: dashboard active-probe rework, LCD pairing menu,
-   CSV columns (§6), FOUND/LOST/BATT events, Pushover staleness/battery.
+1. ✅ **Bench scan rehearsal** — **PASSED 2026-12-12** (`56ff3a1`, v5.1.0):
+   both probes parsed (direct + Display-repeated), temps sane vs Combustion
+   app; heap crisis found+fixed (LVGL pool → PSRAM via ui/linker.lf + BLE
+   trims = 85KB reclaimed, steady 52KB free); **~11h WiFi+scan soak clean**
+   (heap flat 51.4/49.1KB min, dropped=0, zero WiFi drops).
+2. **grill_state extension + web UI**: NUM_MEAT_PROBES→8, source/online model,
+   **discovery/admission per §3** (one-tap Activate on web PROBES tab, sticky
+   W numbers in NVS, ghost-beacon filter), scanner feeds wireless slots,
+   unified lifecycle + staleness engine (§4), **dynamic roster on web COOK**
+   (wired cards presence-gated, wireless-first sort). *(Web prerequisites
+   already landed: tabs `181485c`, expanded cards `33a192b`.)*
+3. **LCD + cooklog + alerts**: LCD dynamic-roster dashboard rework, LCD
+   admission/probe menu, CSV columns (§6), JOINED/LOST/BATT events, Pushover
+   staleness/battery.
 4. **PID Control Source + fallback** (§5) — only after rungs 1–3 have produced
    real-cook link-quality data (the CSVs are the safety case).
 5. **Later / separate spec**: prediction ETA via GATT to the Display (msg 0x45);
@@ -242,14 +307,23 @@ rehearsal before integration** (§9 rung 1).
 
 ## Open questions carried forward
 
-- ~~User-facing numbering~~ **DECIDED 2026-12-12: W1–W4** (user confirmed;
-  matches CSV w/a columns; wired stay P1–P4).
-- **Display node beacon filter (rung 2):** the WiFi Display's own MeatNet
-  beacon shows up in the registry as a ghost "probe" (serial decodes as
-  ASCII, e.g. 30303154 = "T100…", 369°F sentinel temps, hop≥1). Bench rung 1
-  shows it raw (fine); rung 2 must filter non-probe node beacons from the
-  pairing list (require product-type==probe, or repeated ads whose serial
-  was also heard/paired as a probe).
+- ~~User-facing numbering~~ **DECIDED 2026-12-12, refined 12-14:** wireless =
+  sticky **W numbers** (serial→W# in NVS, first-ever-seen order, unbounded
+  labels, concurrent-active cap 4); wired = **P1 grill, P2–P5 meat jacks**.
+- **CSV p-column naming vs UI labels:** CSV header has `grill,p1..p4` but UI
+  meat jacks are now P2–P5 — align at the rung-3 CSV work (lean: rename CSV
+  cols to `p2..p5` so a card label matches its column).
+- **Display node beacon filter (rung 2, now admission-critical):** the WiFi
+  Display's own MeatNet beacon shows up in the registry as a ghost "probe"
+  (serial decodes as ASCII, e.g. 30303154 = "T100…", 369°F sentinel temps,
+  hop≥1 — still visible raw in 12-13 bench logs). Rung 2 MUST filter non-probe
+  node beacons before the §3 discovered/ack list (require product-type==probe,
+  or repeated ads whose serial was also heard directly as a probe) — a ghost
+  must never be offered for Activation.
+- Timeout values for the §4 lifecycle: appear threshold (lean: 2 consecutive
+  valid reads/ads), unconfigured-dark removal (lean: minutes, generous),
+  configured-dark alarm (lean: ~30s staleness, same as wireless online flag)
+  — tune on bench/first cook.
 - Auto-restore wireless PID source after link healthy N min, or manual-only
   re-select? (lean: manual-only for v1)
 - Staleness timeout value (lean: 30s; tune from rung-1 bench data)

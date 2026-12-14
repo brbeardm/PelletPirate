@@ -1,0 +1,62 @@
+
+--- port opened ---
+[0;32mI (133) esp_image: segment 1: paddr=000abf48 vaddr=3fc9f7[0;32mI (119267) fanphase: ZC: 120 Hz | period us min/avg/max 8327/8335/8340 | HIGH width us min/avg/max 325/332/339 | raw 240, chatter 0[0m
+[0;32mI (120267) fanphase: ZC: 120 Hz | period us min/avg/max 8313/8335/8358 | HIGH width us min/avg/max 312/331/339 | raw 246, chatter 4[0m
+[0;33mW (120597) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (120657) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (120667) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (120687) max31865: CS 12: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (120697) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (120707) pelletpirate: RTD: grill=0.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (121267) fanphase: ZC: 120 Hz | period us min/avg/max 8324/8335/8347 | HIGH width us min/avg/max 319/332/339 | raw 243, chatter 1[0m
+[0;32mI (122267) fanphase: ZC: 120 Hz | period us min/avg/max 8332/8335/8340 | HIGH width us min/avg/max 325/332/339 | raw 242, chatter 2[0m
+[0;33mW (122737) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (122897) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (122907) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (122927) max31865: CS 12: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (122937) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (123057) pelletpirate: RTD: grill=0.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (123267) fanphase: ZC: 120 Hz | period us min/avg/max 8329/8335/8343 | HIGH width us min/avg/max 324/332/363 | raw 243, chatter 3[0m
+[0;32mI (123857) combustion: 30303154 #1 Normal core=369.0F(T1) amb=-4.0F(T5) surf=58.3F(T4) batt=OK rssi=-40 ads=0.0/s+1.0/s rep hop=1 age=0s[0m
+[0;32mI (123857) combustion: 10022129 #2 Normal core=71.6F(T1) amb=72.2F(T6) surf=71.8F(T5) batt=OK rssi=-29 ads=1.0/s+0.8/s rep hop=0 age=0s[0m
+[0;32mI (123857) combustion: 10021721 #1 Normal core=71.5F(T1) amb=72.0F(T8) surf=71.7F(T5) batt=OK rssi=-20 ads=0.4/s+0.2/s rep hop=0 age=1s[0m
+[0;32mI (123857) combustion: heap internal free=52347 min=50383 largest=30720 dropped=0[0m
+[0;32mI (124267) fanphase: ZC: 120 Hz | period us min/avg/max 8296/8335/8374 | HIGH width us min/avg/max 290/331/339 | raw 245, chatter 5[0m
+[0;33mW (125057) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (125077) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (125137) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (125147) max31865: CS 12: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (125167) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (125177) pelletpirate: RTD: grill=0.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (125267) fanphase: ZC: 119 Hz | period us min/avg/max 8331/8405/16672 | HIGH width us min/avg/max 325/402/8672 | raw 246, chatter 5[0m
+[0;32mI (126267) fanphase: ZC: 119 Hz | period us min/avg/max 8331/8335/8339 | HIGH width us min/avg/max 324/331/340 | raw 241, chatter 1[0m
+[0;33mW (127217) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (127227) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (127247) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (127257) max31865: CS 12: D7 — RTD high threshold (probe unplugged?)[0m
+[0;32mI (127267) fanphase: ZC: 120 Hz | period us min/avg/max 8325/8335/8349 | HIGH width us min/avg/max 318/332/340 | raw 246, chatter 1[0m
+[0;33mW (127267) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (127377) pelletpirate: RTD: grill=0.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (128267) fanphase: ZC: 121 Hz | period us min/avg/max 8329/8335/8343 | HIGH width us min/avg/max 324/332/351 | raw 244, chatter 1[0m
+[0;32mI (128987) combustion: 30303154 #1 Normal core=369.0F(T1) amb=-4.0F(T5) surf=58.3F(T4) batt=OK rssi=-40 ads=0.0/s+0.0/s rep hop=1 age=5s[0m
+[0;32mI (128987) combustion: 10022129 #2 Normal core=71.5F(T1) amb=71.5F(T8) surf=71.6F(T4) batt=OK rssi=-29 ads=0.2/s+0.0/s rep hop=0 age=0s[0m
+[0;32mI (128987) combustion: 10021721 #1 Normal core=71.5F(T1) amb=72.0F(T8) surf=71.7F(T5) batt=OK rssi=-20 ads=0.0/s+0.0/s rep hop=0 age=6s[0m
+[0;32mI (128987) combustion: heap internal free=52347 min=50383 largest=30720 dropped=0[0m
+[0;32mI (129267) fanphase: ZC: 120 Hz | period us min/avg/max 8330/8335/8341 | HIGH width us min/avg/max 324/331/339 | raw 245, chatter 5[0m
+[0;33mW (129387) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (129407) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (129467) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (129477) max31865: CS 12: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (129497) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (129507) pelletpirate: RTD: grill=0.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (130267) fanphase: ZC: 119 Hz | period us min/avg/max 8332/8335/8340 | HIGH width us min/avg/max 325/331/340 | raw 243, chatter 3[0m
+[0;32mI (131267) fanphase: ZC: 120 Hz | period us min/avg/max 8330/8335/8341 | HIGH width us min/avg/max 324/331/343 | raw 243, chatter 1[0m
+[0;33mW (131547) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (131557) max31865: CS 48: D6 — RTD low threshold (probe shorted?)[0m
+[0;33mW (131577) max31865: CS 42: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (131597) max31865: CS 12: D7 — RTD high threshold (probe unplugged?)[0m
+[0;33mW (131707) max31865: CS 21: D6 — RTD low threshold (probe shorted?)[0m
+[0;32mI (131717) pelletpirate: RTD: grill=0.0F p1=0.0F p2=0.0F p3=0.0F p4=0.0F[0m
+[0;32mI (132267) fanphase: ZC: 121 Hz | period us min/avg/max 8330/8335/8340 | HIGH width us min/avg/max 322/332/366 | raw 248, chatter 3[0m
+[0;32mI (133267) fanphase: ZC: 120 Hz | period us min/avg/max 8304/8335/8369 | HIGH width us min/avg/max 302/331/339 | raw 244, chatter 4[0m
+[0;33mW (133727) max31865: CS 4: D6 — RTD low threshold (probe shorted?)[0m

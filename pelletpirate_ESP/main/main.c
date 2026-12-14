@@ -49,7 +49,12 @@ static float med3(float a, float b, float c)
     return b;
 }
 
-static const char *s_rtd_name[5] = { "grill", "probe 1", "probe 2", "probe 3", "probe 4" };
+// Wired-probe lifecycle thresholds (unified lifecycle, spec §4): appear
+// fast — 2 consecutive valid reads (~4s) puts the card up; disappear slow —
+// 5 consecutive faults (~10s) marks the jack offline, so one glitched scan
+// can't blink a card (the configured-probe LOST alarm lives in grill_state).
+#define WIRED_ONLINE_READS   2
+#define WIRED_OFFLINE_READS  5
 
 static void temp_task(void *arg)
 {
@@ -57,11 +62,11 @@ static void temp_task(void *arg)
 
     float hist[5][3];
     int samples = 0;
-    bool was_fault[5] = { false };
-    // Only channels that produced a valid reading this session get FAULT/OK
-    // audit events — an enabled probe with nothing in the jack would
-    // otherwise write one bogus FAULT row into every cook log
-    bool seen_valid[5] = { false };
+    bool was_fault = false;        // grill channel FAULT/OK audit
+    bool grill_seen_valid = false;
+    int valid_streak[NUM_WIRED_PROBES] = { 0 };
+    int fault_streak[NUM_WIRED_PROBES] = { 0 };
+    bool was_online[NUM_WIRED_PROBES] = { false };
 
     while (1) {
         esp_task_wdt_reset();
@@ -87,27 +92,62 @@ static void temp_task(void *arg)
         ESP_LOGI(TAG, "RTD: grill=%.1fF p1=%.1fF p2=%.1fF p3=%.1fF p4=%.1fF",
                  t[0], t[1], t[2], t[3], t[4]);
 
-        bool in_use[5] = { true };  // grill channel always matters
+        // Wired lifecycle: asymmetric debounce per meat jack
+        bool online[NUM_WIRED_PROBES];
+        for (int i = 0; i < NUM_WIRED_PROBES; i++) {
+            if (t[i + 1] > 0.0f) {
+                valid_streak[i]++;
+                fault_streak[i] = 0;
+            } else {
+                fault_streak[i]++;
+                valid_streak[i] = 0;
+            }
+            online[i] = was_online[i]
+                            ? (fault_streak[i] < WIRED_OFFLINE_READS)
+                            : (valid_streak[i] >= WIRED_ONLINE_READS);
+        }
+
+        int pid_src = grill_state_get_pid_source();
         grill_state_lock();
         grill_state_t *gs = grill_state_get();
-        gs->grill_temp = t[0];
-        for (int i = 0; i < NUM_MEAT_PROBES; i++) {
+        // The wired grill RTD is the safety-chain and cook-log channel,
+        // always. The displayed/PID temp follows the PID Control Source:
+        // a selected wireless probe's virtual ambient when it's reporting,
+        // the RTD otherwise (the combustion feeder owns the formal
+        // fallback + alarm when the wireless source goes stale mid-cook).
+        gs->grill_rtd_temp = t[0];
+        if (pid_src >= WIRELESS_SLOT_BASE && gs->probes[pid_src].online &&
+            gs->probes[pid_src].ambient_temp > 0.0f) {
+            gs->grill_temp = gs->probes[pid_src].ambient_temp;
+        } else {
+            gs->grill_temp = t[0];
+        }
+        for (int i = 0; i < NUM_WIRED_PROBES; i++) {
             gs->probes[i].current_temp = t[i + 1];
-            in_use[i + 1] = gs->probes[i].enabled;
+            gs->probes[i].online = online[i];
         }
         grill_state_graph_record();  // rolling 1h ring for Graphs/web
         grill_state_unlock();
 
-        // Audit-log fault transitions on channels that are actually in use
-        // (empty meat-probe jacks read 0.0F permanently — that's normal)
-        for (int i = 0; i < 5; i++) {
-            bool fault = (t[i] <= 0.0f);
-            if (!fault) seen_valid[i] = true;
-            if (in_use[i] && seen_valid[i] && fault != was_fault[i]) {
-                cooklog_event("auto", "RTD %s %s", s_rtd_name[i],
-                              fault ? "FAULT" : "OK");
+        // Audit events. Grill channel keeps its FAULT/OK pair (safety
+        // channel — a fault there is an incident, not a lifecycle change).
+        // Meat jacks get the unified JOINED/LOST lifecycle events instead.
+        {
+            bool fault = (t[0] <= 0.0f);
+            if (!fault) grill_seen_valid = true;
+            if (grill_seen_valid && fault != was_fault) {
+                cooklog_event("auto", "RTD grill %s", fault ? "FAULT" : "OK");
             }
-            was_fault[i] = fault;
+            was_fault = fault;
+        }
+        for (int i = 0; i < NUM_WIRED_PROBES; i++) {
+            if (online[i] != was_online[i]) {
+                char lbl[8];
+                grill_state_probe_label(i, lbl, sizeof(lbl));
+                cooklog_event("auto", "PROBE %s %s", lbl,
+                              online[i] ? "JOINED" : "LOST");
+            }
+            was_online[i] = online[i];
         }
 
         // Evaluate alarms against the fresh readings

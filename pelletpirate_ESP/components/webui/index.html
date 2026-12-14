@@ -51,6 +51,15 @@ button.warn{border-color:#FF4444;color:#FF4444}
 .card.alr{border-color:#FF4444;animation:cardpulse .9s infinite alternate}
 .card.alg{border-color:#22AA44}
 @keyframes cardpulse{from{background:#000}to{background:#2e0a0a}}
+/* Configured probe gone dark mid-cook: gray-not-vanish (unified lifecycle).
+   The red border ties it to the LOST alarm; content dims but stays put. */
+.card.offl{opacity:.45;border-color:#FF4444}
+.wx{color:#777;font-size:.74rem;min-height:1.1em}
+.wx .bat{color:#FFC107}
+.wlrow{display:flex;align-items:center;justify-content:center;gap:8px;margin:7px 0;flex-wrap:wrap}
+.wlrow .wnm{color:#00D4AA;font-weight:700;min-width:34px;text-align:left}
+.wlrow .wsn{color:#555;font-size:.72rem}
+.wlrow .winfo{color:#aaa;font-size:.82rem}
 .spark{width:100%;height:28px;display:block;margin-top:4px}
 .card .prow{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:5px}
 .link{color:#555;font-size:.72rem;margin-top:16px}
@@ -113,12 +122,17 @@ nav a.on{color:#FF6B35;font-weight:700;background:#1a1208}
 <div class="modes" id="modes"></div>
 <div class="lbl">PROBES &middot; tap a probe to set up</div>
 <div class="probes" id="probes"></div>
+<div id="noprobes" style="display:none;color:#555;font-size:.85rem;margin-top:10px">no probes active &mdash; plug in a wired probe or wake a wireless one</div>
 </div></section>
 
 <section class="tab" id="tab-probes"><div class="wrap">
-<div class="lbl">PROBE SETUP</div>
+<div class="lbl">WIRED JACKS</div>
 <div id="pconf" style="margin-top:8px"></div>
-<div style="color:#555;font-size:.75rem;margin-top:16px;line-height:1.6">Wireless probe pairing (W1&ndash;W4, Combustion Inc)<br>arrives with the next firmware update</div>
+<div class="lbl" style="margin-top:20px">WIRELESS &middot; ACTIVE</div>
+<div id="wbound" style="margin-top:6px"><span style="color:#555;font-size:.8rem">none</span></div>
+<div class="lbl" style="margin-top:20px">WIRELESS &middot; DETECTED</div>
+<div id="wfound" style="margin-top:6px"><span style="color:#555;font-size:.8rem">listening&hellip;</span></div>
+<div style="color:#555;font-size:.72rem;margin-top:14px;line-height:1.6">New probes appear under DETECTED when first heard (wake one off its charger).<br>ACTIVATE adds it to the cook roster forever &mdash; one tap, once per probe.</div>
 </div></section>
 
 <section class="tab" id="tab-graphs"><div class="wrap">
@@ -191,6 +205,12 @@ nav a.on{color:#FF6B35;font-weight:700;background:#1a1208}
 </div>
 <div id="hopmsg" style="color:#00D4AA;font-size:.8rem;min-height:1.1em"></div>
 </div>
+<div class="lbl" style="margin-top:18px">PID CONTROL SOURCE</div>
+<div style="color:#888;font-size:.75rem;margin:4px auto;max-width:400px">Which sensor the controller chases. Safety (flame-out, igniter, fault shutdown) ALWAYS runs on the wired grill RTD. Changeable only while Off; if a wireless source drops mid-cook, control instantly falls back to the RTD.</div>
+<div style="margin:6px 0">
+  <select id="pidsrc" onchange="psSet()" style="width:260px"></select>
+</div>
+<div id="psmsg" style="color:#00D4AA;font-size:.8rem;min-height:1.1em"></div>
 <div class="lbl" style="margin-top:18px">WI-FI</div>
 <div id="wifist" style="color:#888;font-size:.85rem;margin:6px 0">--</div>
 <div><button class="sm" style="min-width:200px" onclick="wOpen()">CHANGE WI-FI</button></div>
@@ -268,26 +288,14 @@ var MEATS = ['Brisket','Beef','Chicken','Fish','Lamb','Pork Butt','Turkey','Veg 
 var ALARMS = ['Baste','Custom','Secret','Turn','Wrap','Beer Me','Whiskey Shot','Margarita'];
 
 var tgtVal = null, pending = null, ws = null, pollTimer = null, curMode = '', last = null;
+var NP = 8, WBASE = 4;   // 8 probe slots; 4-7 are wireless (matches firmware)
 
 (function(){
-  var host = document.getElementById('probes'), html = '';
-  for (var i = 0; i < 4; i++) {
-    html += '<div class="card dis" id="c'+i+'" onclick="eOpen('+i+')">' +
-      '<div class="nm" id="nm'+i+'">PROBE '+(i+1)+'</div>' +
-      '<div class="ct" id="ct'+i+'">--</div>' +
-      '<div class="pbar"><div class="pfill" id="pf'+i+'"></div><span class="ptgt" id="ptg'+i+'"></span></div>' +
-      '<div class="eta2" id="eta'+i+'">&nbsp;</div>' +
-      '<div class="rate" id="rt'+i+'">&nbsp;</div>' +
-      '<div class="inf" id="inf'+i+'"></div>' +
-      '<canvas class="spark" id="sp'+i+'" width="220" height="34"></canvas>' +
-      '</div>';
-  }
-  host.innerHTML = html;
-  // PROBES tab: same editor as the COOK cards, list form
+  // PROBES tab: wired jack config list (jack labels fill in from status)
   var pc = '';
   for (var n = 0; n < 4; n++) {
-    pc += '<div style="margin:6px 0"><button class="sm" style="min-width:230px" ' +
-      'onclick="eOpen('+n+')" id="pcfg'+n+'">PROBE '+(n+1)+'</button></div>';
+    pc += '<div style="margin:6px 0"><button class="sm" style="min-width:250px" ' +
+      'onclick="eOpen('+n+')" id="pcfg'+n+'">&hellip;</button></div>';
   }
   document.getElementById('pconf').innerHTML = pc;
   var m = '', a = '';
@@ -296,6 +304,58 @@ var tgtVal = null, pending = null, ws = null, pollTimer = null, curMode = '', la
   document.getElementById('emeat').innerHTML = m;
   document.getElementById('ealarm').innerHTML = a;
 })();
+
+// Slot labels: wired slots are their PHYSICAL jack (P2-P5 with the default
+// grill jack P1 — follows the grill-jack setting), wireless are sticky W#s.
+function labelOf(s, i){
+  if (i >= WBASE) return 'W' + ((s.p[i].wn > 0) ? s.p[i].wn : '?');
+  var k = 0;
+  for (var j = 0; j < 5; j++) {
+    if (j === s.gj) continue;
+    if (k === i) return 'P' + (j + 1);
+    k++;
+  }
+  return 'P?';
+}
+
+// Dynamic roster (spec §7): active probes only, wireless first. A probe is
+// on the dashboard if it's reporting (on) or configured (en); a configured
+// probe that went dark grays out — it never silently vanishes.
+function rosterOf(s){
+  var r = [], i;
+  var w = [];
+  for (i = WBASE; i < NP; i++) if (s.p[i].on || s.p[i].en) w.push(i);
+  w.sort(function(a, b){ return (s.p[a].wn || 99) - (s.p[b].wn || 99); });
+  for (i = 0; i < w.length; i++) r.push(w[i]);
+  for (i = 0; i < WBASE; i++) if (s.p[i].on || s.p[i].en) r.push(i);
+  return r;
+}
+
+// Build/reorder the card DOM only when the roster composition changes;
+// value updates happen in place at 1 Hz.
+var curRoster = '';
+function buildCards(s, roster){
+  var sig = roster.join(',');
+  if (sig === curRoster) return;
+  curRoster = sig;
+  var html = '';
+  for (var k = 0; k < roster.length; k++) {
+    var i = roster[k];
+    html += '<div class="card" id="c'+i+'" onclick="eOpen('+i+')">' +
+      '<div class="nm" id="nm'+i+'"></div>' +
+      '<div class="ct" id="ct'+i+'">--</div>' +
+      '<div class="pbar"><div class="pfill" id="pf'+i+'"></div><span class="ptgt" id="ptg'+i+'"></span></div>' +
+      '<div class="eta2" id="eta'+i+'">&nbsp;</div>' +
+      '<div class="rate" id="rt'+i+'">&nbsp;</div>' +
+      (i >= WBASE ? '<div class="wx" id="wx'+i+'">&nbsp;</div>' : '') +
+      '<div class="inf" id="inf'+i+'"></div>' +
+      '<canvas class="spark" id="sp'+i+'" width="220" height="34"></canvas>' +
+      '</div>';
+  }
+  document.getElementById('probes').innerHTML = html;
+  document.getElementById('noprobes').style.display = roster.length ? 'none' : '';
+  if (lastGraph) drawSparks(lastGraph);   // fresh canvases need a redraw
+}
 
 // --- Tab router (hash-based; #cook default, works with back button) ---
 var TABS = ['cook','probes','graphs','programs','logs','settings'];
@@ -306,6 +366,7 @@ function showTab(t){
     document.getElementById('nv-'+TABS[i]).className = TABS[i] === t ? 'on' : '';
   }
   if (t === 'graphs') loadGraph();   // fresh draw on entry (30s timer covers the rest)
+  wlPoll(t === 'probes');            // wireless lists refresh while visible
 }
 window.addEventListener('hashchange', function(){ showTab(location.hash.slice(1)); });
 
@@ -399,13 +460,13 @@ function render(s){
 
   // Soonest upcoming goal across enabled probes
   var ng = '', ngBest = -1, ngIdx = -1;
-  if (s.p) for (var q = 0; q < 4; q++) {
+  if (s.p) for (var q = 0; q < s.p.length; q++) {
     var pp = s.p[q];
     if (pp.en && pp.t > 0 && pp.tg > 0 && pp.t < pp.tg && pp.es >= 0 &&
         (ngBest < 0 || pp.es < ngBest)) { ngBest = pp.es; ngIdx = q; }
   }
   if (ngBest >= 0)
-    ng = 'Next goal: P' + (ngIdx+1) + (s.p[ngIdx].fd ? ' ' + s.p[ngIdx].fd : '') +
+    ng = 'Next goal: ' + labelOf(s, ngIdx) + (s.p[ngIdx].fd ? ' ' + s.p[ngIdx].fd : '') +
          ' ' + s.p[ngIdx].tg + '° ~' + Math.floor(ngBest/60) + ':' + ('0'+(ngBest%60)).slice(-2);
   document.getElementById('ng').textContent = ng;
 
@@ -425,50 +486,72 @@ function render(s){
 
   pgRender(s);
 
-  // Probe cards — same mental model as the LCD, expanded for the room the
-  // web has: big current temp, start→target progress bar, ETA + wall-clock
-  // finish, climb rate (filled by drawSparks), full-word alarm, sparkline.
-  if (s.p) for (var i = 0; i < 4; i++) {
-    var p = s.p[i];
-    document.getElementById('c'+i).className = 'card' + (p.en ? '' : ' dis') +
-      (p.al === 2 ? ' alr' : p.al === 1 ? ' alg' : '');
-    document.getElementById('nm'+i).textContent =
-      'P' + (i+1) + (p.fd ? ' · ' + p.fd.toUpperCase() : '');
-    document.getElementById('ct'+i).textContent =
-      (p.en && p.t > 0) ? Math.round(p.t) + '°' : '--';
-    var pf = document.getElementById('pf'+i), ptg = document.getElementById('ptg'+i);
-    if (p.en && p.tg > 0) {
-      // start_temp anchors the bar; before it's recorded, 70° is an honest floor
-      var st = (p.st > 0 && p.st < p.tg) ? p.st : 70;
-      var pct = p.t > 0 ? Math.max(0, Math.min(100, (p.t - st) / (p.tg - st) * 100)) : 0;
-      pf.style.width = pct + '%';
-      ptg.textContent = '→ ' + p.tg + '°';
-    } else {
-      pf.style.width = '0%';
-      ptg.textContent = '';
-    }
-    var eta = ' ';
-    if (p.en) {
-      if (p.es >= 0) {
-        var done = new Date(Date.now() + p.es * 60000);
-        eta = 'ETA ' + Math.floor(p.es/60) + ':' + ('0'+(p.es%60)).slice(-2) +
-              ' · done ~' + done.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
-      } else if (p.es === -2) {
-        eta = 'STALLED — the plateau is real, wrap or wait';
+  // Probe cards — dynamic roster, same mental model as the LCD, expanded
+  // for the room the web has: big current temp, start→target progress bar,
+  // ETA + wall-clock finish, climb rate (filled by drawSparks), full-word
+  // alarm, sparkline. Wireless cards add pit ambient + signal + battery.
+  if (s.p) {
+    var roster = rosterOf(s);
+    buildCards(s, roster);
+    for (var k = 0; k < roster.length; k++) {
+      var i = roster[k];
+      var p = s.p[i];
+      var dark = p.en && !p.on;   // configured but gone dark: gray, not gone
+      document.getElementById('c'+i).className = 'card' + (p.en ? '' : ' dis') +
+        (dark ? ' offl' : '') +
+        (p.al === 2 || p.al === 3 ? ' alr' : p.al === 1 ? ' alg' : '');
+      document.getElementById('nm'+i).textContent =
+        labelOf(s, i) + (p.fd ? ' · ' + p.fd.toUpperCase() : '');
+      document.getElementById('ct'+i).textContent =
+        (p.on && p.t > 0) ? Math.round(p.t) + '°' : '—';
+      var pf = document.getElementById('pf'+i), ptg = document.getElementById('ptg'+i);
+      if (p.en && p.tg > 0) {
+        // start_temp anchors the bar; before it's recorded, 70° is an honest floor
+        var st = (p.st > 0 && p.st < p.tg) ? p.st : 70;
+        var pct = (p.on && p.t > 0) ? Math.max(0, Math.min(100, (p.t - st) / (p.tg - st) * 100)) : 0;
+        pf.style.width = pct + '%';
+        ptg.textContent = '→ ' + p.tg + '°';
+      } else {
+        pf.style.width = '0%';
+        ptg.textContent = '';
       }
+      var eta = ' ';
+      if (p.en && p.on) {
+        if (p.es >= 0) {
+          var done = new Date(Date.now() + p.es * 60000);
+          eta = 'ETA ' + Math.floor(p.es/60) + ':' + ('0'+(p.es%60)).slice(-2) +
+                ' · done ~' + done.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
+        } else if (p.es === -2) {
+          eta = 'STALLED — the plateau is real, wrap or wait';
+        }
+      } else if (dark) {
+        eta = i >= WBASE ? 'SIGNAL LOST — battery? range?' : 'UNPLUGGED?';
+      }
+      document.getElementById('eta'+i).textContent = eta;
+      if (i >= WBASE) {
+        document.getElementById('wx'+i).innerHTML =
+          'pit ' + (p.on ? Math.round(p.ab) + '°' : '—') +
+          ' · ' + (p.on ? p.rs + ' dBm' : 'offline') +
+          (p.bl ? ' · <span class="bat">&#9888; BATT LOW</span>' : '');
+      }
+      var inf = ' ';
+      if (p.en) {
+        if (p.al === 1) inf = '<span class="g">GOAL REACHED — ' + p.tg + '°</span>';
+        else if (p.am > 0) inf = '<span class="r">Alarm ' + p.am + '° · ' + esc(p.at || 'alarm') + '</span>';
+      } else {
+        inf = 'tap to set up';
+      }
+      document.getElementById('inf'+i).innerHTML = inf;
     }
-    document.getElementById('eta'+i).textContent = eta;
-    var inf = ' ';
-    if (p.en) {
-      if (p.al === 1) inf = '<span class="g">GOAL REACHED — ' + p.tg + '°</span>';
-      else if (p.am > 0) inf = '<span class="r">Alarm ' + p.am + '° · ' + esc(p.at || 'alarm') + '</span>';
-    } else {
-      inf = 'tap to set up';
+    // PROBES tab wired list mirrors live state (wireless lists come from
+    // the /api/wireless poll)
+    for (var n = 0; n < WBASE; n++) {
+      var pw = s.p[n];
+      document.getElementById('pcfg'+n).textContent =
+        labelOf(s, n) + (pw.on ? ' · plugged ' + Math.round(pw.t) + '°' : ' · empty') +
+        (pw.en ? ' · ' + (pw.fd || 'set') + ' ' + pw.tg + '°' : ' · not set');
     }
-    document.getElementById('inf'+i).innerHTML = inf;
-    // PROBES tab list mirrors the same state
-    document.getElementById('pcfg'+i).textContent =
-      'PROBE ' + (i+1) + (p.en ? ' · ' + (p.fd || 'set') + ' ' + p.tg + '°' : ' · not set');
+    psRender(s);
   }
 }
 
@@ -583,12 +666,13 @@ function eShow(){
   document.getElementById('eam').textContent = eAm > 0 ? eAm + '°' : 'OFF';
 }
 function eOpen(i){
-  if (!last || !last.p) return;
+  if (!last || !last.p || !last.p[i]) return;
   var p = last.p[i];
   eIdx = i;
   eTg = p.en ? p.tg : 0;
   eAm = p.en ? p.am : 0;
-  document.getElementById('ehead').textContent = 'PROBE ' + (i+1);
+  document.getElementById('ehead').textContent = 'PROBE ' + labelOf(last, i) +
+    (i >= WBASE ? ' · wireless' : '');
   var mi = MEATS.indexOf(p.fd); document.getElementById('emeat').selectedIndex = mi >= 0 ? mi : 0;
   var ai = ALARMS.indexOf(p.at); document.getElementById('ealarm').selectedIndex = ai >= 0 ? ai : 0;
   eShow();
@@ -694,16 +778,19 @@ function drawChart(cv, series, xlab0, xlab1, goals){
     ctx.stroke();
   }
 }
-// Matches the dashboard: WHITE = current grill temp, ORANGE = target
-var SCOLORS = { g:'#FFFFFF', t:'#FF6B35', p:['#FF4444','#44FF44','#00D4AA','#FFCC00'] };
+// Matches the dashboard: WHITE = current grill temp, ORANGE = target.
+// 8 probe colors: slots 0-3 wired (original palette), 4-7 wireless W1-W4.
+var SCOLORS = { g:'#FFFFFF', t:'#FF6B35',
+  p:['#FF4444','#44FF44','#00D4AA','#FFCC00','#FF66CC','#66AAFF','#FFA040','#B080FF'] };
 
-// probes: [{name:'Brisket', goal:203} or null x4] -> legend html + goal list
+// probes: [{name,label,goal} or null x8] -> legend html + goal list
 function buildLegend(el, probes){
   var html = '<span style="color:' + SCOLORS.g + '">&#9632; GRILL</span> &nbsp; ' +
              '<span style="color:' + SCOLORS.t + '">&#9632; TARGET</span>';
-  for (var i = 0; i < 4; i++) {
+  for (var i = 0; i < NP; i++) {
     if (!probes[i]) continue;
-    html += ' &nbsp; <span style="color:' + SCOLORS.p[i] + '">&#9632; P' + (i + 1) +
+    html += ' &nbsp; <span style="color:' + SCOLORS.p[i] + '">&#9632; ' +
+      (probes[i].label || ('P' + (i + 1))) +
       (probes[i].name ? ':' + esc(probes[i].name) : '') +
       (probes[i].goal > 0 ? ' <span style="opacity:.7">&#8594;' + probes[i].goal + '°</span>' : '') +
       '</span>';
@@ -712,16 +799,20 @@ function buildLegend(el, probes){
 }
 function goalsOf(probes){
   var gl = [];
-  for (var i = 0; i < 4; i++) {
+  for (var i = 0; i < NP; i++) {
     if (probes[i] && probes[i].goal > 0) gl.push({ y: probes[i].goal, c: SCOLORS.p[i] });
   }
   return gl;
 }
 
+var lastGraph = null;   // kept for sparkline redraw after a roster rebuild
+
 async function loadGraph(){
   try{
     var r = await fetch('/api/graph');
     var d = await r.json();
+    lastGraph = d;
+    var np = d.p.length;   // 8 on current firmware
     var series = [], k;
     function mk(arr, color, w){
       var pts = [];
@@ -729,11 +820,15 @@ async function loadGraph(){
       series.push({ c: color, pts: pts, w: w });
     }
     mk(d.t, SCOLORS.t); mk(d.g, SCOLORS.g, 4);   // grill: thick white
-    for (k = 0; k < 4; k++) mk(d.p[k], SCOLORS.p[k]);
+    for (k = 0; k < np; k++) mk(d.p[k], SCOLORS.p[k]);
     // Names + goals come from live status (probe setup)
-    var probes = [null, null, null, null];
-    if (last && last.p) for (k = 0; k < 4; k++) {
-      if (last.p[k].en) probes[k] = { name: last.p[k].fd, goal: last.p[k].tg };
+    var probes = [];
+    if (last && last.p) for (k = 0; k < np && k < last.p.length; k++) {
+      var hasData = false;
+      for (var q = 0; q < d.p[k].length; q++) if (d.p[k][q] > 0) { hasData = true; break; }
+      if (last.p[k].en || hasData)
+        probes[k] = { name: last.p[k].fd, goal: last.p[k].tg, label: labelOf(last, k) };
+      else probes[k] = null;
     }
     var mins = Math.round((d.g.length - 1) * d.iv / 60);
     drawChart(document.getElementById('gcv'), series, '-' + mins + ' min', 'now',
@@ -745,17 +840,20 @@ async function loadGraph(){
 
 // Card sparklines + climb rate: each probe's last hour as a bare line
 // (scaled to its own min/max), and °/hr slope over the last ~30 min.
+// Cards are a dynamic roster, so absent canvases are simply skipped.
 function drawSparks(d){
-  for (var i = 0; i < 4; i++) {
+  for (var i = 0; i < d.p.length; i++) {
     var cv = document.getElementById('sp'+i);
+    if (!cv) continue;                   // slot not on the dashboard
     var ctx = cv.getContext('2d');
     ctx.clearRect(0, 0, cv.width, cv.height);
-    var en = last && last.p && last.p[i].en;
+    var pp = last && last.p && last.p[i];
+    var en = pp && (pp.en || pp.on);
     var a = d.p[i], lo = 1e9, hi = -1e9, n = a.length, j;
     // Climb rate: first/last valid samples within the trailing 30 min window
     var rt = document.getElementById('rt'+i);
-    rt.textContent = ' ';
-    if (en) {
+    if (rt) rt.textContent = ' ';
+    if (en && rt) {
       var w = Math.max(2, Math.round(1800 / d.iv));
       var i1 = -1, i0 = -1;
       for (j = n - 1; j >= 0 && j >= n - w; j--) {
@@ -787,23 +885,36 @@ function drawSparks(d){
   }
 }
 
-// Chart a cook CSV: header time,ev,mode,grill,tgt,u,fan,aug,ign,p1..p4,rssi,note
+// Chart a cook CSV. Header-aware: old logs have p1..p4; new ones add
+// w1..w4 (wireless core) + a1..a4 (ambient, charted only via download).
 async function chartLog(f){
   document.getElementById('loghead').textContent = f;
   document.getElementById('logov').style.display = 'block';
   try{
     var r = await fetch('/api/log?f=' + f);
     var rows = (await r.text()).split('\n');
-    var g = [], t = [], ps = [[], [], [], []], t0 = null;
-    var probes = [null, null, null, null];
+    var hdr = rows[0].split(',');
+    var cols = [], labels = [];
+    for (var h = 0; h < hdr.length; h++) {
+      var mm = hdr[h].trim().match(/^([pw])([1-4])$/);
+      if (mm) {
+        // slot index matches firmware: p1-p4 -> 0-3, w1-w4 -> 4-7
+        var slot = (mm[1] === 'w' ? 4 : 0) + parseInt(mm[2], 10) - 1;
+        cols.push({ col: h, slot: slot });
+        labels[slot] = mm[1].toUpperCase() + mm[2];
+      }
+    }
+    var g = [], t = [], t0 = null;
+    var ps = {}, probes = [];
+    for (var ci = 0; ci < cols.length; ci++) ps[cols[ci].slot] = [];
     for (var i = 1; i < rows.length; i++) {
       var c = rows[i].split(',');
-      if (c.length < 13) continue;
+      if (c.length < hdr.length - 1) continue;
       // Probe setup events carry names + goals: "PROBE 1 cfg tg=203 al=190 Brisket/Wrap"
       var m = rows[i].match(/PROBE (\d) cfg tg=(\d+) al=\d+ ([^\/,]*)/);
       if (m) {
         var pi = parseInt(m[1], 10) - 1, tg = parseInt(m[2], 10);
-        probes[pi] = (tg > 0) ? { name: m[3].trim(), goal: tg } : null;
+        probes[pi] = (tg > 0) ? { name: m[3].trim(), goal: tg, label: labels[pi] } : null;
       }
       var sec;
       if (c[0].charAt(0) === '+') sec = parseInt(c[0].slice(1), 10);
@@ -811,17 +922,22 @@ async function chartLog(f){
       if (t0 === null) t0 = sec;
       sec -= t0;
       g.push([sec, parseFloat(c[3])]); t.push([sec, parseFloat(c[4])]);
-      for (var k = 0; k < 4; k++) ps[k].push([sec, parseFloat(c[9 + k])]);
+      for (var k = 0; k < cols.length; k++)
+        ps[cols[k].slot].push([sec, parseFloat(c[cols[k].col])]);
     }
     // Probes that logged real temps but never a cfg event still get a legend slot
-    for (var k1 = 0; k1 < 4; k1++) {
-      if (probes[k1]) continue;
-      for (var j1 = 0; j1 < ps[k1].length; j1++) {
-        if (ps[k1][j1][1] > 0) { probes[k1] = { name: '', goal: 0 }; break; }
+    for (var ci2 = 0; ci2 < cols.length; ci2++) {
+      var sl = cols[ci2].slot;
+      if (probes[sl]) continue;
+      for (var j1 = 0; j1 < ps[sl].length; j1++) {
+        if (ps[sl][j1][1] > 0) { probes[sl] = { name: '', goal: 0, label: labels[sl] }; break; }
       }
     }
     var series = [{ c: SCOLORS.t, pts: t }, { c: SCOLORS.g, pts: g, w: 4 }];
-    for (var k2 = 0; k2 < 4; k2++) series.push({ c: SCOLORS.p[k2], pts: ps[k2] });
+    for (var ci3 = 0; ci3 < cols.length; ci3++) {
+      var sl2 = cols[ci3].slot;
+      series.push({ c: SCOLORS.p[sl2], pts: ps[sl2] });
+    }
     var dur = g.length ? g[g.length - 1][0] : 0;
     var dl = Math.floor(dur / 3600) + ':' + ('0' + Math.floor((dur % 3600) / 60)).slice(-2);
     drawChart(document.getElementById('lcv'), series, '0:00', dl, goalsOf(probes));
@@ -917,12 +1033,13 @@ async function pgList(){
   }catch(e){}
 }
 async function pgRun(nm){
-  // Driver = which probe the program listens to (the star of the cook)
-  var drv = prompt('Driver probe for "' + nm + '"? (1-4 — the meat this program follows)', '1');
+  // Driver = which probe the program listens to (the star of the cook).
+  // Slots 1-4 wired, 5-8 wireless (W1-W4).
+  var drv = prompt('Driver probe for "' + nm + '"? (1-4 wired, 5-8 = W1-W4)', '1');
   if (!drv) return;
   drv = parseInt(drv, 10);
-  if (!(drv >= 1 && drv <= 4)) return;
-  if (!await showConfirm('Run "' + nm + '" with driver P' + drv + '?',
+  if (!(drv >= 1 && drv <= 8)) return;
+  if (!await showConfirm('Run "' + nm + '" with driver probe ' + drv + '?',
       'The program takes over pit mode and target', 'RUN')) return;
   try{
     var r = await fetch('/api/prog-run', { method:'POST', body: nm + ' ' + drv });
@@ -1002,6 +1119,107 @@ async function hpCmd(c){
   }catch(e){ m.textContent = 'Failed'; }
 }
 
+// --- Wireless probes: discovery + one-tap activation (spec §3) ---
+// Discovery never stops (scanning IS the data link); this list is the
+// admission gate. New serials appear under DETECTED; ACTIVATE binds them
+// to a sticky W number forever. Ghosts (Display beacons) never appear —
+// the firmware filters non-direct-heard serials.
+var wlTimer = null;
+async function wlLoad(){
+  try{
+    var r = await fetch('/api/wireless');
+    var d = await r.json();
+    var bh = '', fh = '', i;
+    if (!d.enabled) {
+      document.getElementById('wbound').innerHTML =
+        '<span style="color:#555;font-size:.8rem">wireless not supported on this board</span>';
+      document.getElementById('wfound').innerHTML = '';
+      return;
+    }
+    for (i = 0; i < d.bound.length; i++) {
+      var b = d.bound[i];
+      bh += '<div class="wlrow"><span class="wnm">W' + b.wn + '</span>' +
+        '<span class="winfo">' + (b.on ? Math.round(b.core) + '° · pit ' + Math.round(b.amb) +
+          '° · ' + b.rssi + ' dBm' + (b.bl ? ' · <span style="color:#FFC107">BATT LOW</span>' : '')
+          : (b.age < 0 ? 'not seen since boot' : 'offline ' + b.age + 's')) + '</span>' +
+        '<span class="wsn">' + b.sn + '</span>' +
+        '<button class="sm" style="height:32px;font-size:.7rem" onclick="eOpen(' + b.slot + ')">CONFIG</button>' +
+        '<button class="sm" style="height:32px;font-size:.7rem;color:#FF5555;border-color:#FF5555" ' +
+          'onclick="wlForget(\'' + b.sn + '\',' + b.wn + ')">FORGET</button></div>';
+    }
+    for (i = 0; i < d.found.length; i++) {
+      var fdp = d.found[i];
+      fh += '<div class="wlrow"><span class="wsn">' + fdp.sn + '</span>' +
+        '<span class="winfo">' + Math.round(fdp.core) + '° · ' + fdp.rssi + ' dBm</span>' +
+        '<button class="sm" style="height:34px;border-color:#00D4AA;color:#00D4AA" ' +
+          'onclick="wlActivate(\'' + fdp.sn + '\')">ACTIVATE' +
+          (fdp.wn > 0 ? ' (W' + fdp.wn + ')' : '') + '</button></div>';
+    }
+    document.getElementById('wbound').innerHTML = bh ||
+      '<span style="color:#555;font-size:.8rem">none</span>';
+    document.getElementById('wfound').innerHTML = fh ||
+      '<span style="color:#555;font-size:.8rem">nothing new heard — wake a probe off its charger</span>';
+  }catch(e){}
+}
+async function wlActivate(sn){
+  try{
+    var r = await fetch('/api/wireless', { method:'POST', body:'activate ' + sn });
+    if (!r.ok) alert(await r.text());
+    wlLoad(); poll();
+  }catch(e){}
+}
+async function wlForget(sn, wn){
+  if (!await showConfirm('Forget W' + wn + '?',
+      'It leaves the roster; its W number stays reserved and one tap re-adds it later',
+      'FORGET', true)) return;
+  try{
+    var r = await fetch('/api/wireless', { method:'POST', body:'forget ' + sn });
+    if (!r.ok) alert(await r.text());
+    wlLoad(); poll();
+  }catch(e){}
+}
+function wlPoll(on){
+  if (on && !wlTimer) { wlLoad(); wlTimer = setInterval(wlLoad, 5000); }
+  if (!on && wlTimer) { clearInterval(wlTimer); wlTimer = null; }
+}
+
+// --- PID Control Source (Settings; safety stays on the wired RTD) ---
+var psBuilt = '', psBusy = false;
+function psRender(s){
+  if (psBusy) return;   // don't fight the user mid-selection
+  var sel = document.getElementById('pidsrc');
+  // Options: wired RTD + every activated wireless probe
+  var opts = [{ v: 0, t: 'Grill RTD (wired)' }];
+  for (var i = WBASE; i < NP && i < s.p.length; i++) {
+    if (s.p[i].wn > 0)
+      opts.push({ v: i, t: 'W' + s.p[i].wn + ' pit ambient' +
+                  (s.p[i].on ? '' : ' (offline)') });
+  }
+  var sig = JSON.stringify(opts) + '|' + s.ps + '|' + (s.mode === 'Off');
+  if (sig === psBuilt) return;
+  psBuilt = sig;
+  var html = '';
+  for (var k = 0; k < opts.length; k++) {
+    html += '<option value="' + opts[k].v + '"' +
+      (opts[k].v === s.ps ? ' selected' : '') + '>' + opts[k].t + '</option>';
+  }
+  sel.innerHTML = html;
+  sel.disabled = (s.mode !== 'Off');
+  document.getElementById('psmsg').textContent =
+    s.mode !== 'Off' ? 'change only while Off' : '';
+}
+async function psSet(){
+  var sel = document.getElementById('pidsrc');
+  var m = document.getElementById('psmsg');
+  psBusy = true;
+  try{
+    var r = await fetch('/api/pid-source', { method:'POST', body: sel.value });
+    m.textContent = r.ok ? 'Saved' : await r.text();
+  }catch(e){ m.textContent = 'failed — try again'; }
+  psBusy = false;
+  psBuilt = '';   // re-sync from the next status push
+}
+
 // --- Phone alerts: Pushover ---
 async function poLoad(){
   try{
@@ -1078,6 +1296,7 @@ loadGraph();
 poLoad();
 hpLoad();
 pgList();
+wlLoad();
 setInterval(loadLogs, 60000);
 setInterval(loadGraph, 30000);
 </script>

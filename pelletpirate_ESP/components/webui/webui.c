@@ -2,6 +2,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <inttypes.h>
 #include <time.h>
 #include <dirent.h>
 #include <sys/stat.h>
@@ -86,14 +87,15 @@ static int build_status_json(char *buf, int len)
     }
 
     int n = snprintf(buf, len,
-                     "{\"gt\":%.1f,\"tgt\":%d,\"mode\":\"%s\",\"rssi\":%d,"
+                     "{\"gt\":%.1f,\"grtd\":%.1f,\"tgt\":%d,\"mode\":\"%s\",\"rssi\":%d,"
                      "\"et\":%d,\"cs\":%lld,\"f\":%d,\"a\":%d,\"ig\":%d,"
                      "\"al\":%d,\"alc\":%d,\"alt\":\"%s\",\"pv\":%lu,\"sd\":%d,"
+                     "\"gj\":%d,\"ps\":%d,"
 #if CONFIG_PELLETPIRATE_BOARD_V5
                      "\"pel\":%d,"
 #endif
                      "\"fw\":\"%s\",\"ssid\":\"%s\",\"p\":[",
-                     gs->grill_temp, gs->grill_target,
+                     gs->grill_temp, gs->grill_rtd_temp, gs->grill_target,
                      grill_mode_name(gs->mode), rssi,
                      grill_state_get_elapsed_minutes(),
                      (long long)gs->cook_start_wall,
@@ -101,22 +103,33 @@ static int build_status_json(char *buf, int len)
                      gs->igniter_on ? 1 : 0,
                      alarm ? 1 : 0, alarm_class, alarm_txt,
                      (unsigned long)profiles_revision(), sd_rem,
+                     grill_state_get_grill_jack(), grill_state_get_pid_source(),
 #if CONFIG_PELLETPIRATE_BOARD_V5
                      gs->hopper_pct,
 #endif
                      esp_app_get_description()->version, ssid_esc);
     for (int i = 0; i < NUM_MEAT_PROBES && n < len; i++) {
         probe_state_t *p = &gs->probes[i];
-        // al: per-probe alarm for card styling — 2 action (red), 1 goal (green)
-        int pal = (gs->probe_alarm[i] == ALARM_ACTIVE) ? 2
+        // al: per-probe alarm for card styling — 3 lost (red, grayed card),
+        // 2 action (red), 1 goal (green)
+        int pal = (gs->lost_alarm[i] == ALARM_ACTIVE)  ? 3
+                : (gs->probe_alarm[i] == ALARM_ACTIVE) ? 2
                 : (gs->goal_alarm[i] == ALARM_ACTIVE)  ? 1 : 0;
         n += snprintf(buf + n, len - n,
-                      "%s{\"en\":%d,\"t\":%.1f,\"tg\":%d,\"es\":%d,"
-                      "\"am\":%d,\"at\":\"%s\",\"fd\":\"%s\",\"al\":%d,\"st\":%d}",
-                      i ? "," : "", p->enabled ? 1 : 0, p->current_temp,
+                      "%s{\"en\":%d,\"on\":%d,\"t\":%.1f,\"tg\":%d,\"es\":%d,"
+                      "\"am\":%d,\"at\":\"%s\",\"fd\":\"%s\",\"al\":%d,\"st\":%d",
+                      i ? "," : "", p->enabled ? 1 : 0, p->online ? 1 : 0,
+                      p->current_temp,
                       (int)p->target_temp, grill_state_get_est_minutes(i),
                       (int)p->alarm_temp, p->alarm_type, p->food_type, pal,
                       (int)p->start_temp);
+        if (i >= WIRELESS_SLOT_BASE && n < len) {
+            n += snprintf(buf + n, len - n,
+                          ",\"wn\":%u,\"rs\":%d,\"bl\":%d,\"ab\":%.1f",
+                          p->wnum, p->rssi, p->batt_low ? 1 : 0,
+                          p->ambient_temp);
+        }
+        if (n < len) n += snprintf(buf + n, len - n, "}");
     }
     if (n < len) n += snprintf(buf + n, len - n, "]");
     grill_state_unlock();
@@ -148,7 +161,7 @@ static esp_err_t root_get_handler(httpd_req_t *req)
                            index_html_end - index_html_start);
 }
 
-#define STATUS_JSON_MAX 1536   // grew with per-probe al+st fields; keep
+#define STATUS_JSON_MAX 2816   // grew with 8 probes + wireless fields; keep
                                // ws_push stack sized for this (see init)
 
 static esp_err_t status_get_handler(httpd_req_t *req)
@@ -204,7 +217,7 @@ static esp_err_t probe_post_handler(httpd_req_t *req)
     int idx = 0, t = -1;
     if (sscanf(body, "%d %d", &idx, &t) != 2 || idx < 1 || idx > NUM_MEAT_PROBES ||
         t < 0 || (t != 0 && (t < 100 || t > 499))) {
-        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "want: <probe 1-4> <0|100-499>");
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "want: <probe 1-8> <0|100-499>");
         return ESP_FAIL;
     }
 
@@ -618,7 +631,7 @@ static esp_err_t prog_run_handler(httpd_req_t *req)
     int driver = 0;
     if (r <= 0 || sscanf(body, "%39s %d", name, &driver) != 2 ||
         driver < 1 || driver > NUM_MEAT_PROBES) {
-        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "want: <name> <driver 1-4>");
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "want: <name> <driver 1-8>");
         return ESP_FAIL;
     }
     if (!cookprog_run(name, driver - 1, "web")) {
@@ -755,8 +768,10 @@ static void push_task(void *arg)
 {
     alarm_state_t pv_probe[NUM_MEAT_PROBES] = { ALARM_IDLE };
     alarm_state_t pv_goal[NUM_MEAT_PROBES] = { ALARM_IDLE };
+    alarm_state_t pv_lost[NUM_MEAT_PROBES] = { ALARM_IDLE };
+    bool pv_batt[NUM_MEAT_PROBES] = { false };
     alarm_state_t pv_grill = ALARM_IDLE, pv_sensor = ALARM_IDLE, pv_pellet = ALARM_IDLE;
-    alarm_state_t pv_prog = ALARM_IDLE;
+    alarm_state_t pv_prog = ALARM_IDLE, pv_pidsrc = ALARM_IDLE;
 #if CONFIG_PELLETPIRATE_BOARD_V5
     int pv_hop_sev = 0;   // hopper tier severity: 0 none, 1 low, 2 critical
 #endif
@@ -766,25 +781,34 @@ static void push_task(void *arg)
         if (!push_configured()) continue;
 
         alarm_state_t probe[NUM_MEAT_PROBES], goal[NUM_MEAT_PROBES];
-        alarm_state_t grill_a, sensor_a, pellet_a, prog_a;
+        alarm_state_t lost[NUM_MEAT_PROBES];
+        bool batt[NUM_MEAT_PROBES];
+        alarm_state_t grill_a, sensor_a, pellet_a, prog_a, pidsrc_a;
         float ptemp[NUM_MEAT_PROBES], gtemp;
         int gtarget;
         char food[NUM_MEAT_PROBES][16], atype[NUM_MEAT_PROBES][16];
+        char plbl[NUM_MEAT_PROBES][8];
         char progtxt[48];
+        grill_mode_t gmode_a;
 
         grill_state_lock();
         grill_state_t *gs = grill_state_get();
         for (int i = 0; i < NUM_MEAT_PROBES; i++) {
             probe[i] = gs->probe_alarm[i];
             goal[i] = gs->goal_alarm[i];
+            lost[i] = gs->lost_alarm[i];
+            batt[i] = gs->probes[i].online && gs->probes[i].batt_low;
             ptemp[i] = gs->probes[i].current_temp;
             strlcpy(food[i], gs->probes[i].food_type, sizeof(food[i]));
             strlcpy(atype[i], gs->probes[i].alarm_type, sizeof(atype[i]));
+            grill_state_probe_label(i, plbl[i], sizeof(plbl[i]));
         }
         grill_a = gs->grill_alarm;
         sensor_a = gs->sensor_alarm;
         pellet_a = gs->pellet_alarm;
         prog_a = gs->prog_alarm;
+        pidsrc_a = gs->pidsrc_alarm;
+        gmode_a = gs->mode;
         strlcpy(progtxt, gs->prog_alarm_text, sizeof(progtxt));
         gtemp = gs->grill_temp;
         gtarget = gs->grill_target;
@@ -812,19 +836,41 @@ static void push_task(void *arg)
         }
         for (int i = 0; i < NUM_MEAT_PROBES; i++) {
             if (probe[i] == ALARM_ACTIVE && pv_probe[i] != ALARM_ACTIVE) {
-                snprintf(msg, sizeof(msg), "P%d %.15s %dF - %.15s!", i + 1,
+                snprintf(msg, sizeof(msg), "%s %.15s %dF - %.15s!", plbl[i],
                          food[i][0] ? food[i] : "probe", (int)ptemp[i],
                          atype[i][0] ? atype[i] : "alarm");
                 push_send(msg, 1);   // 4 AM wrap alarm: break quiet hours
             }
             if (goal[i] == ALARM_ACTIVE && pv_goal[i] != ALARM_ACTIVE) {
-                snprintf(msg, sizeof(msg), "%.15s DONE! P%d at %dF",
-                         food[i][0] ? food[i] : "Probe", i + 1, (int)ptemp[i]);
+                snprintf(msg, sizeof(msg), "%.15s DONE! %s at %dF",
+                         food[i][0] ? food[i] : "Probe", plbl[i], (int)ptemp[i]);
+                push_send(msg, 1);
+            }
+            // Configured probe went dark mid-cook: emergency class — the
+            // cook is flying blind on that meat until it's fixed
+            if (lost[i] == ALARM_ACTIVE && pv_lost[i] != ALARM_ACTIVE) {
+                snprintf(msg, sizeof(msg), "%s %.15s probe LOST - %s", plbl[i],
+                         food[i][0] ? food[i] : "",
+                         i >= WIRELESS_SLOT_BASE ? "battery? out of range?"
+                                                 : "unplugged?");
+                push_send(msg, 2);
+            }
+            // Wireless battery-low: once per rising edge, cooking only
+            if (batt[i] && !pv_batt[i] &&
+                gmode_a != GRILL_MODE_OFF && gmode_a != GRILL_MODE_SHUTDOWN) {
+                snprintf(msg, sizeof(msg), "%s battery LOW - charge after this cook",
+                         plbl[i]);
                 push_send(msg, 1);
             }
             pv_probe[i] = probe[i];
             pv_goal[i] = goal[i];
+            pv_lost[i] = lost[i];
+            pv_batt[i] = batt[i];
         }
+        if (pidsrc_a == ALARM_ACTIVE && pv_pidsrc != ALARM_ACTIVE) {
+            push_send("PID source lost - fell back to Grill RTD, cook continues", 2);
+        }
+        pv_pidsrc = pidsrc_a;
         if (prog_a == ALARM_ACTIVE && pv_prog != ALARM_ACTIVE) {
             snprintf(msg, sizeof(msg), "%.47s", progtxt);   // gates + completions
             push_send(msg, 1);
@@ -969,15 +1015,88 @@ static esp_err_t hopper_post_handler(httpd_req_t *req)
 }
 #endif // CONFIG_PELLETPIRATE_BOARD_V5
 
-// GET /api/combustion — wireless-probe registry raw dump (rung-1 bench view;
-// everything the scanner knows, keyed by probe serial). {"enabled":false}
-// on builds without BLE.
+// GET /api/wireless — bound + discovered wireless probes (spec §3 admission
+// model; ghosts never appear). {"enabled":false} on builds without BLE.
 static esp_err_t combustion_get_handler(httpd_req_t *req)
 {
-    char buf[1024];
+    char buf[1536];
     combustion_status_json(buf, sizeof(buf));
     httpd_resp_set_type(req, "application/json");
     return httpd_resp_send(req, buf, HTTPD_RESP_USE_STRLEN);
+}
+
+// POST /api/wireless — "activate <serial-hex>" binds a discovered probe to
+// the next free W slot (one-tap ack); "forget <serial-hex>" releases it.
+static esp_err_t wireless_post_handler(httpd_req_t *req)
+{
+    char body[32] = { 0 };
+    int recv_len = req->content_len < (int)sizeof(body) - 1
+                       ? req->content_len : (int)sizeof(body) - 1;
+    if (httpd_req_recv(req, body, recv_len) <= 0) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "empty body");
+        return ESP_FAIL;
+    }
+    char cmd[12] = "";
+    uint32_t serial = 0;
+    if (sscanf(body, "%11s %" SCNx32, cmd, &serial) != 2 || serial == 0) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST,
+                            "want: activate|forget <serial-hex>");
+        return ESP_FAIL;
+    }
+    if (strcmp(cmd, "activate") == 0) {
+        int slot = combustion_activate(serial);
+        if (slot == -2) {
+            httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST,
+                                "all 4 wireless slots in use - forget one first");
+            return ESP_FAIL;
+        }
+        if (slot < 0) {
+            httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST,
+                                "unknown probe (not heard directly yet)");
+            return ESP_FAIL;
+        }
+        ESP_LOGI(TAG, "web: wireless %08lX activated (slot %d)",
+                 (unsigned long)serial, slot);
+    } else if (strcmp(cmd, "forget") == 0) {
+        if (!combustion_forget(serial)) {
+            httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "not an active probe");
+            return ESP_FAIL;
+        }
+        ESP_LOGI(TAG, "web: wireless %08lX forgotten", (unsigned long)serial);
+    } else {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "unknown command");
+        return ESP_FAIL;
+    }
+    return combustion_get_handler(req);
+}
+
+// GET /api/pid-source — {"src":N} (0 = wired grill RTD, 4-7 = wireless slot)
+// POST /api/pid-source — body is the slot number; only while Off.
+static esp_err_t pid_source_get_handler(httpd_req_t *req)
+{
+    char buf[24];
+    snprintf(buf, sizeof(buf), "{\"src\":%d}", grill_state_get_pid_source());
+    httpd_resp_set_type(req, "application/json");
+    return httpd_resp_send(req, buf, HTTPD_RESP_USE_STRLEN);
+}
+
+static esp_err_t pid_source_post_handler(httpd_req_t *req)
+{
+    char body[8] = { 0 };
+    int recv_len = req->content_len < (int)sizeof(body) - 1
+                       ? req->content_len : (int)sizeof(body) - 1;
+    if (httpd_req_recv(req, body, recv_len) <= 0) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "empty body");
+        return ESP_FAIL;
+    }
+    int src = atoi(body);
+    if (!grill_state_set_pid_source(src)) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST,
+                            "refused: grill must be Off, source 0 or 4-7");
+        return ESP_FAIL;
+    }
+    cooklog_event("web", "PID SOURCE %d", src);
+    return pid_source_get_handler(req);
 }
 
 // --- OTA firmware update ---
@@ -1334,7 +1453,7 @@ static void start_webserver(void)
 
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     config.lru_purge_enable = true;
-    config.max_uri_handlers = 32;  // default 8 silently drops extras; we register up to 31
+    config.max_uri_handlers = 40;  // default 8 silently drops extras; we register ~35
     config.stack_size = 8192;      // default 4k overflows in the wifi-scan handler
 
     esp_err_t err = httpd_start(&s_server, &config);
@@ -1465,7 +1584,23 @@ static void start_webserver(void)
     const httpd_uri_t comb = {
         .uri = "/api/combustion", .method = HTTP_GET, .handler = combustion_get_handler,
     };
+    const httpd_uri_t wless_g = {
+        .uri = "/api/wireless", .method = HTTP_GET, .handler = combustion_get_handler,
+    };
+    const httpd_uri_t wless_p = {
+        .uri = "/api/wireless", .method = HTTP_POST, .handler = wireless_post_handler,
+    };
+    const httpd_uri_t pidsrc_g = {
+        .uri = "/api/pid-source", .method = HTTP_GET, .handler = pid_source_get_handler,
+    };
+    const httpd_uri_t pidsrc_p = {
+        .uri = "/api/pid-source", .method = HTTP_POST, .handler = pid_source_post_handler,
+    };
     httpd_register_uri_handler(s_server, &comb);
+    httpd_register_uri_handler(s_server, &wless_g);
+    httpd_register_uri_handler(s_server, &wless_p);
+    httpd_register_uri_handler(s_server, &pidsrc_g);
+    httpd_register_uri_handler(s_server, &pidsrc_p);
     httpd_register_uri_handler(s_server, &prog_ls);
     httpd_register_uri_handler(s_server, &prog_gt);
     httpd_register_uri_handler(s_server, &prog_pt);
@@ -1683,7 +1818,7 @@ void webui_init(void)
         ESP_LOGW(TAG, "mDNS init failed (IP access still works)");
     }
 
-    xTaskCreate(ws_push_task, "ws_push", 5120, NULL, 4, NULL);
+    xTaskCreate(ws_push_task, "ws_push", 7168, NULL, 4, NULL);  // holds STATUS_JSON_MAX on stack
 
     // Phone push notifications on alarm transitions (Pushover, S3 only)
 #if CONFIG_IDF_TARGET_ESP32S3

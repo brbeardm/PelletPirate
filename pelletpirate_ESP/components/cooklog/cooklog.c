@@ -27,7 +27,7 @@ static const char *TAG = "cooklog";
 // against the old 2.4MB one) — keeps ~6-7 long cooks before rotation.
 #define ROTATE_MIN_FREE (150 * 1024)
 #define PENDING_MAX     8
-#define ROW_MAX         160
+#define ROW_MAX         256   // grew with the wireless w/a columns
 
 static FILE *s_file = NULL;
 static char s_fname[48];
@@ -91,6 +91,14 @@ static void fmt_time(char *buf, int len)
 }
 
 // Build one CSV row with the full state snapshot. Takes the state lock.
+// Columns (header in open_cook_file):
+//   p1..p4 = wired slots' meat temps (enabled + reading, as before)
+//   w1..w4 = wireless slots' CORE temps (enabled + online)
+//   a1..a4 = wireless slots' AMBIENT temps — logged whenever the probe is
+//            ONLINE, enabled or not: every cook a probe attends produces
+//            side-by-side grill-vs-ambient data for the rung-4 safety case
+//   grill  = the wired grill RTD ALWAYS (even when PID chases a wireless
+//            source) so grill-vs-aN comparison lives in every row
 static void build_row(char *buf, int len, char ev, const char *note)
 {
     char ts[24];
@@ -98,17 +106,33 @@ static void build_row(char *buf, int len, char ev, const char *note)
 
     grill_state_lock();
     grill_state_t *gs = grill_state_get();
-    char pcols[64] = "";
+    char pcols[128] = "";
     int n = 0;
-    for (int i = 0; i < NUM_MEAT_PROBES; i++) {
+    for (int i = 0; i < NUM_WIRED_PROBES; i++) {
         if (gs->probes[i].enabled && gs->probes[i].current_temp > 0) {
             n += snprintf(pcols + n, sizeof(pcols) - n, "%.1f,", gs->probes[i].current_temp);
         } else {
             n += snprintf(pcols + n, sizeof(pcols) - n, ",");
         }
     }
+    for (int i = WIRELESS_SLOT_BASE; i < NUM_MEAT_PROBES; i++) {
+        probe_state_t *p = &gs->probes[i];
+        if (p->enabled && p->online && p->current_temp > 0) {
+            n += snprintf(pcols + n, sizeof(pcols) - n, "%.1f,", p->current_temp);
+        } else {
+            n += snprintf(pcols + n, sizeof(pcols) - n, ",");
+        }
+    }
+    for (int i = WIRELESS_SLOT_BASE; i < NUM_MEAT_PROBES; i++) {
+        probe_state_t *p = &gs->probes[i];
+        if (p->online) {
+            n += snprintf(pcols + n, sizeof(pcols) - n, "%.1f,", p->ambient_temp);
+        } else {
+            n += snprintf(pcols + n, sizeof(pcols) - n, ",");
+        }
+    }
     snprintf(buf, len, "%s,%c,%s,%.1f,%d,%.2f,%d,%d,%d,%s%d,%s\n",
-             ts, ev, grill_mode_name(gs->mode), gs->grill_temp, gs->grill_target,
+             ts, ev, grill_mode_name(gs->mode), gs->grill_rtd_temp, gs->grill_target,
              gs->pid_u, gs->fan_on ? 1 : 0, gs->auger_on ? 1 : 0,
              gs->igniter_on ? 1 : 0, pcols, gs->wifi_rssi, note ? note : "");
     grill_state_unlock();
@@ -167,7 +191,8 @@ static void open_cook_file(void)
                 strlcpy(s_fname, prev, sizeof(s_fname));
                 char ts[24];
                 fmt_time(ts, sizeof(ts));
-                fprintf(s_file, "%s,E,Off,,,,,,,,,,,,POWER LOSS - resumed\n", ts);
+                fprintf(s_file, "%s,E,Off,,,,,,,,,,,,,,,,,,,,"
+                                "POWER LOSS - resumed\n", ts);
                 flush_and_sync();
                 ESP_LOGW(TAG, "cook log CONTINUED after power loss: %s", s_fname);
                 return;
@@ -194,7 +219,8 @@ static void open_cook_file(void)
         ESP_LOGE(TAG, "failed to open %s", s_fname);
         return;
     }
-    fprintf(s_file, "time,ev,mode,grill,tgt,u,fan,aug,ign,p1,p2,p3,p4,rssi,note\n");
+    fprintf(s_file, "time,ev,mode,grill,tgt,u,fan,aug,ign,"
+                    "p1,p2,p3,p4,w1,w2,w3,w4,a1,a2,a3,a4,rssi,note\n");
 
     // Flush pre-cook setup events (target/probe changes made while Off)
     for (int i = 0; i < s_pending_count; i++) {
@@ -309,7 +335,9 @@ static void cooklog_task(void *arg)
         // ALARM transition above can be masked by an alarm already active
         for (int i = 0; i < NUM_MEAT_PROBES; i++) {
             if (goal[i] == ALARM_ACTIVE && prev_goal[i] != ALARM_ACTIVE && s_file) {
-                cooklog_event("auto", "GOAL P%d %s reached %.0fF", i + 1,
+                char lbl[8];
+                grill_state_probe_label(i, lbl, sizeof(lbl));
+                cooklog_event("auto", "GOAL %s %s reached %.0fF", lbl,
                               gfood[i][0] ? gfood[i] : "probe", gtemp[i]);
             }
             prev_goal[i] = goal[i];

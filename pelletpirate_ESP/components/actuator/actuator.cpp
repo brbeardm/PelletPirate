@@ -192,7 +192,12 @@ static void actuator_task(void *arg)
         grill_state_lock();
         grill_state_t *gs = grill_state_get();
         grill_mode_t mode = gs->mode;
+        // temp = what PID chases (follows the PID Control Source; may be a
+        // wireless probe's virtual ambient). rtd = the wired grill RTD —
+        // the ENTIRE safety chain (fault shutdown, igniter logic, flame-out,
+        // starve detector) runs on copper regardless of what PID chases.
         float temp = gs->grill_temp;
+        float rtd = gs->grill_rtd_temp;
         int target = gs->grill_target;
         uint32_t shutdown_start = gs->shutdown_start_time;
         bool reached_band = gs->grill_reached_band;
@@ -250,15 +255,17 @@ static void actuator_task(void *arg)
         // can cause over LID_CHECK_SEC. Each qualifying drop re-arms the
         // grace, so it also covers the slow recovery climb after the lid shuts.
         if (mode == GRILL_MODE_COOK || mode == GRILL_MODE_KEEP_WARM) {
-            if (s_lid_check_time == 0) { s_lid_check_temp = temp; s_lid_check_time = now; }
+            // Watches the wired RTD: it gates the flame-out clock and the
+            // drop/starve alarms, which all run on copper too.
+            if (s_lid_check_time == 0) { s_lid_check_temp = rtd; s_lid_check_time = now; }
             if (now - s_lid_check_time >= LID_CHECK_SEC) {
-                if (temp > 0 && (s_lid_check_temp - temp) >= LID_OPEN_DROP_F) {
+                if (rtd > 0 && (s_lid_check_temp - rtd) >= LID_OPEN_DROP_F) {
                     if (now >= s_tending_until)
                         ESP_LOGI(TAG, "lid-open detected (%.0f->%.0fF) — %.0fs tending grace",
-                                 s_lid_check_temp, temp, TEND_GRACE_SEC);
+                                 s_lid_check_temp, rtd, TEND_GRACE_SEC);
                     s_tending_until = now + TEND_GRACE_SEC;
                 }
-                s_lid_check_temp = temp; s_lid_check_time = now;
+                s_lid_check_temp = rtd; s_lid_check_time = now;
             }
         } else {
             s_lid_check_time = 0; s_tending_until = 0;
@@ -274,7 +281,9 @@ static void actuator_task(void *arg)
         // is blind. Grace period rides out transients (the median filter
         // upstream already ate single glitches); a persistent fault forces
         // a shutdown burn-off — never keep feeding pellets on a dead sensor.
-        bool sensor_fault = (temp <= 0.0f);
+        // Runs on the wired RTD even when PID chases a wireless source: a
+        // healthy wireless link must never mask dead safety copper.
+        bool sensor_fault = (rtd <= 0.0f);
         if (sensor_fault && mode != GRILL_MODE_OFF && mode != GRILL_MODE_SHUTDOWN) {
             if (s_fault_since == 0) {
                 s_fault_since = now;
@@ -289,7 +298,7 @@ static void actuator_task(void *arg)
             }
         } else if (!sensor_fault) {
             if (s_fault_since != 0) {
-                ESP_LOGI(TAG, "grill RTD recovered (%.0fF)", temp);
+                ESP_LOGI(TAG, "grill RTD recovered (%.0fF)", rtd);
             }
             s_fault_since = 0;
         }
@@ -301,11 +310,12 @@ static void actuator_task(void *arg)
         case GRILL_MODE_START:
         case GRILL_MODE_REIGNITE:
             aug = burst_cycle(&s_auger, now, START_CYCLE_SEC, START_U);
-            ign = (temp > 0 && temp < IGNITE_DISABLE_TEMP);
+            // Igniter logic is safety chain: wired RTD only
+            ign = (rtd > 0 && rtd < IGNITE_DISABLE_TEMP);
             fan = true;
-            if (temp >= IGNITE_DISABLE_TEMP) {
+            if (rtd >= IGNITE_DISABLE_TEMP) {
                 ESP_LOGI(TAG, "grill lit (%.0fF >= %.0fF) — auto %s -> COOK",
-                         temp, IGNITE_DISABLE_TEMP, grill_mode_name(mode));
+                         rtd, IGNITE_DISABLE_TEMP, grill_mode_name(mode));
                 new_mode = GRILL_MODE_COOK;
             }
             break;
@@ -332,7 +342,7 @@ static void actuator_task(void *arg)
             double off = 45.0 + p * 10.0;
             double cyc = SMOKE_ON_SEC + off;
             aug = burst_cycle(&s_auger, now, cyc, SMOKE_ON_SEC / cyc);
-            ign = (temp > 0 && temp < IGNITE_DISABLE_TEMP);  // cold-smoke flame assist
+            ign = (rtd > 0 && rtd < IGNITE_DISABLE_TEMP);  // cold-smoke flame assist
             fan = true;
             break;
         }
@@ -352,7 +362,8 @@ static void actuator_task(void *arg)
             // is being watched (pit deep below target) so we actively try to
             // relight a dying fire — instead of waiting out the clock with the
             // igniter dark, which is how a lid-open flame-out stayed dead.
-            ign = (temp > 0 && (temp < IGNITE_DISABLE_TEMP || s_flameout_since != 0));
+            // Wired RTD: igniter decisions never ride a wireless link.
+            ign = (rtd > 0 && (rtd < IGNITE_DISABLE_TEMP || s_flameout_since != 0));
 
             // Fan modulation once temp settles into the band; air scales
             // with fuel (duty tied to PID output).
@@ -397,11 +408,11 @@ static void actuator_task(void *arg)
         // fired at -30F on the way down, so the user was already warned.
         if ((mode == GRILL_MODE_COOK || mode == GRILL_MODE_KEEP_WARM) &&
             !sensor_fault && reached_band &&
-            temp < (float)target - FLAMEOUT_DROP_F) {
+            rtd < (float)target - FLAMEOUT_DROP_F) {
             if (s_flameout_since == 0) {
                 s_flameout_since = now;
                 ESP_LOGW(TAG, "possible flame-out: %.0fF vs target %d — watching %.0fs",
-                         temp, target, FLAMEOUT_SEC);
+                         rtd, target, FLAMEOUT_SEC);
             }
             if (tending) {
                 // Deliberate lid-open: pause the clock (hold elapsed) so a long
@@ -411,8 +422,8 @@ static void actuator_task(void *arg)
             } else if ((now - s_flameout_since) > FLAMEOUT_SEC) {
                 ESP_LOGE(TAG, "SAFETY: flame-out suspected (%.0fF, %.0fF below target "
                          "for %.0f s) — forcing SHUTDOWN",
-                         temp, (float)target - temp, now - s_flameout_since);
-                cooklog_event("auto", "FLAME-OUT suspected (%.0fF) - forced SHUTDOWN", temp);
+                         rtd, (float)target - rtd, now - s_flameout_since);
+                cooklog_event("auto", "FLAME-OUT suspected (%.0fF) - forced SHUTDOWN", rtd);
                 new_mode = GRILL_MODE_SHUTDOWN;
             }
         } else {
@@ -426,14 +437,14 @@ static void actuator_task(void *arg)
         if ((mode == GRILL_MODE_COOK || mode == GRILL_MODE_KEEP_WARM) && !sensor_fault) {
             if (now - s_starve_last_sample >= 30.0) {
                 s_starve_last_sample = now;
-                s_starve_ring[s_starve_idx] = temp;
+                s_starve_ring[s_starve_idx] = rtd;
                 s_starve_idx = (s_starve_idx + 1) % STARVE_RING;
                 if (s_starve_count < STARVE_RING) s_starve_count++;
             }
             if (s_starve_count >= STARVE_RING) {
                 float oldest = s_starve_ring[s_starve_idx];  // next write slot = oldest
                 bool starving = (s_u >= STARVE_U_MIN) &&
-                                (temp <= oldest - (float)STARVE_DROP_F) &&
+                                (rtd <= oldest - (float)STARVE_DROP_F) &&
                                 !tending;   // a lid-open mimics starvation — stand down
                 grill_state_lock();
                 alarm_state_t pa = gs->pellet_alarm;
@@ -445,8 +456,8 @@ static void actuator_task(void *arg)
                 grill_state_unlock();
                 if (starving && pa == ALARM_IDLE) {
                     ESP_LOGE(TAG, "PELLET STARVATION suspected: u=%.2f, %.0fF -> %.0fF over %.0fs",
-                             s_u, oldest, temp, STARVE_WINDOW_SEC);
-                    cooklog_event("auto", "CHECK PELLETS: auger max, temp %.0fF falling", temp);
+                             s_u, oldest, rtd, STARVE_WINDOW_SEC);
+                    cooklog_event("auto", "CHECK PELLETS: auger max, temp %.0fF falling", rtd);
                 }
             }
         } else {
