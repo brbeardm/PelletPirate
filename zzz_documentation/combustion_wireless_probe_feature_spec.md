@@ -92,17 +92,24 @@ ever while powered. The gate is *admission to the roster*, not radio listening.
   one tap/click activates it. This is the guard a time cutoff was going to
   provide: no neighbor's/guest's probe and no ghost beacon silently joins the
   cook display or the CSV. Cost: one tap per probe, once, ever.
-- **W numbers are sticky to serials in NVS, assigned in first-ever-seen
-  order.** W1 is always the same physical probe across cooks and reboots
-  (user marks probes with red dots — labels must not reshuffle). Labels are
-  unbounded over the years (W5, W6, … as the fleet is replaced/grown);
-  **concurrent-active cap = 4** (matches current fleet, CSV w1–w4/a1–a4
-  columns, and the LCD grid's realistic worst case).
-- **Known (previously acked) serials rejoin silently, anytime — including
-  mid-cook.** Ribs at hour 3: wake W3 off the charger, its card appears,
-  configure, done. Cooklog records the join (§4).
-- **Forget** (PROBES tab): clears the NVS ack; serial reverts to
-  needs-ack-on-next-sight. W number stays reserved to the serial.
+- **W numbers are DENSE over the configured set** *(revised 2026-12-15 on
+  bench feedback — supersedes the first-ever-seen reservation design)*:
+  activation assigns the **lowest W number not used by a current binding**,
+  so the first probe you add is always W1; Forget releases the label. A
+  binding is sticky in NVS while it lives (W1 stays the same physical probe
+  across cooks/reboots until YOU forget it — labels never reshuffle on
+  their own). **Concurrent-active cap = 4** (fleet, CSV w1–w4/a1–a4
+  columns, LCD grid worst case). Detected cards show the number the next
+  tap will actually assign.
+- **Active serials rejoin silently, anytime — including mid-cook.** Ribs at
+  hour 3: wake W3 off the charger, its card appears, configure, done.
+  Cooklog records the join (§4).
+- **Forget**: clears the NVS binding and frees the W number; serial reverts
+  to needs-ack-on-next-sight (one tap re-adds it).
+- **Admission UI lives on the COOK screen** *(2026-12-15)*: a detected
+  probe joins the roster grid as a teal click/tap-to-ADD card on both
+  surfaces — you admit it where you're already looking. The PROBES tab is
+  the cook-config view (targets/alarms/forget), not the discovery surface.
 - **Wired admission = plugging in.** Physically seating a connector in your
   own board IS the consent — no ack step for wired probes.
 
@@ -313,9 +320,9 @@ rehearsal before integration** (§9 rung 1).
 
 ## Open questions carried forward
 
-- ~~User-facing numbering~~ **DECIDED 2026-12-12, refined 12-14:** wireless =
-  sticky **W numbers** (serial→W# in NVS, first-ever-seen order, unbounded
-  labels, concurrent-active cap 4); wired = **P1 grill, P2–P5 meat jacks**.
+- ~~User-facing numbering~~ **DECIDED 2026-12-12, refined 12-15:** wireless =
+  **dense W numbers** (lowest free on activate, released on forget, sticky
+  in NVS while bound, cap 4); wired = **P1 grill, P2–P5 meat jacks**.
 - **CSV p-column naming vs UI labels:** CSV header has `grill,p1..p4` but UI
   meat jacks are now P2–P5 — align at the rung-3 CSV work (lean: rename CSV
   cols to `p2..p5` so a card label matches its column).
