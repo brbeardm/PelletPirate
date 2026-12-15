@@ -846,14 +846,17 @@ static void push_task(void *arg)
                          food[i][0] ? food[i] : "Probe", plbl[i], (int)ptemp[i]);
                 push_send(msg, 1);
             }
-            // Configured probe went dark mid-cook: emergency class — the
-            // cook is flying blind on that meat until it's fixed
+            // Configured probe went dark mid-cook. High priority (breaks
+            // quiet hours), NOT emergency: this is a meat probe, not the
+            // safety chain — and a foil wrap can mute a wireless probe for
+            // a minute. A siren-until-ack for that would be a 2 AM nuisance;
+            // the red banner + re-push on the next dropout covers it.
             if (lost[i] == ALARM_ACTIVE && pv_lost[i] != ALARM_ACTIVE) {
                 snprintf(msg, sizeof(msg), "%s %.15s probe LOST - %s", plbl[i],
                          food[i][0] ? food[i] : "",
                          i >= WIRELESS_SLOT_BASE ? "battery? out of range?"
                                                  : "unplugged?");
-                push_send(msg, 2);
+                push_send(msg, 1);
             }
             // Wireless battery-low: once per rising edge, cooking only
             if (batt[i] && !pv_batt[i] &&
