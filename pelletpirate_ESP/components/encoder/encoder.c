@@ -23,6 +23,7 @@ static volatile bool s_btn_pressed = false;
 static volatile encoder_btn_event_t s_btn_event = ENCODER_BTN_NONE;
 
 static int64_t s_btn_press_time = 0;
+static int64_t s_btn_release_time = 0;
 static bool s_btn_was_pressed = false;
 static bool s_long_press_fired = false;
 static volatile int64_t s_last_activity = 0;   // any rotation or press (us)
@@ -55,6 +56,7 @@ static void button_poll_task(void *arg)
         }
 
         if (!pressed && s_btn_was_pressed) {
+            s_btn_release_time = esp_timer_get_time();
             if (!s_long_press_fired) {
                 s_btn_event = ENCODER_BTN_SHORT;
             }
@@ -132,10 +134,23 @@ void encoder_init(void)
              gpio_get_level(ENCODER_PIN_BTN));
 }
 
+// Pressing the knob physically jiggles the shaft — often a full detent —
+// so rotation is frozen while the button is down and for a short settle
+// window after release. Counts that accumulate during the press are
+// discarded (resync), not banked: a click must never double as a twist.
+#define PRESS_SETTLE_US (150 * 1000)
+
 int encoder_get_diff(void)
 {
     int count = 0;
     pcnt_unit_get_count(s_pcnt_unit, &count);
+
+    if (s_btn_pressed ||
+        (esp_timer_get_time() - s_btn_release_time) < PRESS_SETTLE_US) {
+        s_reported_count = count;   // swallow press-induced movement
+        return 0;
+    }
+
     int delta = count - s_reported_count;
     // Truncating division keeps the sub-detent remainder banked in hardware,
     // so a detent that straddles two reads is never lost or double-counted

@@ -125,9 +125,9 @@ static int build_status_json(char *buf, int len)
                       (int)p->start_temp);
         if (i >= WIRELESS_SLOT_BASE && n < len) {
             n += snprintf(buf + n, len - n,
-                          ",\"wn\":%u,\"rs\":%d,\"bl\":%d,\"ab\":%.1f",
+                          ",\"wn\":%u,\"rs\":%d,\"bl\":%d,\"ab\":%.1f,\"lk\":%u",
                           p->wnum, p->rssi, p->batt_low ? 1 : 0,
-                          p->ambient_temp);
+                          p->ambient_temp, p->link);
         }
         if (n < len) n += snprintf(buf + n, len - n, "}");
     }

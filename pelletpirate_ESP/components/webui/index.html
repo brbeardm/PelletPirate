@@ -525,8 +525,11 @@ function render(s){
         pf.style.width = '0%';
         ptg.textContent = '';
       }
-      var eta = ' ';
-      if (p.en && p.on) {
+      var recon = (i >= WBASE && p.on && p.lk === 1);   // brief ad gap:
+      var eta = ' ';                                    // hold data, no drama
+      if (recon) {
+        eta = 'reconnecting…';
+      } else if (p.en && p.on) {
         if (p.es >= 0) {
           var done = new Date(Date.now() + p.es * 60000);
           eta = 'ETA ' + Math.floor(p.es/60) + ':' + ('0'+(p.es%60)).slice(-2) +
@@ -537,11 +540,13 @@ function render(s){
       } else if (dark) {
         eta = i >= WBASE ? 'SIGNAL LOST — battery? range?' : 'UNPLUGGED?';
       }
-      document.getElementById('eta'+i).textContent = eta;
+      var etaEl = document.getElementById('eta'+i);
+      etaEl.textContent = eta;
+      etaEl.style.color = recon ? '#FFC107' : '';
       if (i >= WBASE) {
         document.getElementById('wx'+i).innerHTML =
           'pit ' + (p.on ? Math.round(p.ab) + '°' : '—') +
-          ' · ' + (p.on ? p.rs + ' dBm' : 'offline') +
+          ' · ' + (recon ? 'signal gap' : p.on ? p.rs + ' dBm' : 'offline') +
           (p.bl ? ' · <span class="bat">&#9888; BATT LOW</span>' : '');
       }
       var inf = ' ';

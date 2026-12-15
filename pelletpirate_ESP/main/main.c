@@ -125,6 +125,8 @@ static void temp_task(void *arg)
         for (int i = 0; i < NUM_WIRED_PROBES; i++) {
             gs->probes[i].current_temp = t[i + 1];
             gs->probes[i].online = online[i];
+            // Wired links are binary — a jack has no "reconnecting" state
+            gs->probes[i].link = online[i] ? LINK_FRESH : LINK_LOST;
         }
         grill_state_graph_record();  // rolling 1h ring for Graphs/web
         grill_state_unlock();

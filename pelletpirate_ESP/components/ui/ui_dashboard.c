@@ -131,8 +131,6 @@ static void update_focus_visual(void)
         lv_obj_clear_flag(s_lbl_adjust, LV_OBJ_FLAG_HIDDEN);
         update_adjust_display();
         lv_obj_set_style_bg_color(s_btn_main, lv_color_hex(0x000000), 0);
-        for (int i = 0; i < CARDS_ON_SCREEN; i++)
-            lv_obj_set_style_border_color(s_cards[i].card, lv_color_hex(0x333333), 0);
         return;
     }
 
@@ -143,16 +141,9 @@ static void update_focus_visual(void)
     lv_obj_set_style_border_opa(s_hero,
         s_focus == DASH_FOCUS_TARGET ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
 
-    // Card borders carry both focus and alarm/offline state; the alarm
-    // part is painted in ui_dashboard_update — here only focus overrides
-    // (focus = accent, thick).
-    int page = cur_page();
-    for (int i = 0; i < CARDS_ON_SCREEN; i++) {
-        int fidx = page * CARDS_ON_SCREEN + i + 1;   // focus index of card i
-        bool f = (s_focus == fidx && fidx <= s_roster_count);
-        lv_obj_set_style_border_width(s_cards[i].card, f ? 3 : 1, 0);
-        if (f) lv_obj_set_style_border_color(s_cards[i].card, UI_COLOR_ACCENT, 0);
-    }
+    // Card borders (focus + alarm state) are painted exclusively by
+    // ui_dashboard_update — it runs every LVGL pass and was clobbering
+    // anything set here within 16 ms (the invisible-focus bug).
 
     lv_obj_set_style_bg_color(s_btn_main,
         s_focus == focus_main_index() ? UI_COLOR_ACCENT : lv_color_hex(0x000000), 0);
@@ -465,7 +456,9 @@ void ui_dashboard_update(void)
     lv_label_set_text(s_lbl_current, buf);
     if (s_mode != DASH_MODE_ADJUST) {
         s_adj_target = gs->grill_target;
-        snprintf(buf, sizeof(buf), "\xE2\x86\x92 %d\xC2\xB0""F", gs->grill_target);
+        // LV_SYMBOL_RIGHT: the built-in Montserrat fonts only cover ASCII +
+        // the FontAwesome symbol set — a UTF-8 arrow renders as a tofu box
+        snprintf(buf, sizeof(buf), LV_SYMBOL_RIGHT " %d\xC2\xB0""F", gs->grill_target);
         lv_label_set_text(s_lbl_target, buf);
     }
 
@@ -535,7 +528,11 @@ void ui_dashboard_update(void)
             lv_obj_set_style_text_color(c->lbl_temps, lv_color_hex(0xFFFFFF), 0);
             lv_label_set_text(c->lbl_alarm, "click to ADD");
             lv_obj_set_style_text_color(c->lbl_alarm, UI_COLOR_ACCENT2, 0);
-            lv_obj_set_style_border_color(c->card, UI_COLOR_ACCENT2, 0);
+            bool dfoc = (s_mode == DASH_MODE_NAV &&
+                         s_focus == page * CARDS_ON_SCREEN + ci + 1);
+            lv_obj_set_style_border_width(c->card, dfoc ? 3 : 1, 0);
+            lv_obj_set_style_border_color(c->card,
+                                          dfoc ? UI_COLOR_ACCENT : UI_COLOR_ACCENT2, 0);
             continue;
         }
 
@@ -553,11 +550,16 @@ void ui_dashboard_update(void)
         lv_obj_set_style_text_color(c->lbl_name,
             dark ? UI_COLOR_TEXT_DIM : lv_color_hex(0xFFFFFF), 0);
 
-        // Glyphs: wireless signal + battery; dark card says LOST
+        // Glyphs: wireless signal + battery; reconnecting = yellow refresh
+        // (data held, no drama); dark card says LOST
+        bool recon = wireless && p->link == LINK_RECON;
         if (wireless) {
             if (!p->online) {
                 lv_label_set_text(c->lbl_glyph, LV_SYMBOL_WARNING);
                 lv_obj_set_style_text_color(c->lbl_glyph, UI_COLOR_RED, 0);
+            } else if (recon) {
+                lv_label_set_text(c->lbl_glyph, LV_SYMBOL_REFRESH);
+                lv_obj_set_style_text_color(c->lbl_glyph, UI_COLOR_YELLOW, 0);
             } else if (p->batt_low) {
                 lv_label_set_text(c->lbl_glyph,
                                   LV_SYMBOL_BATTERY_1 " " LV_SYMBOL_WIFI);
@@ -571,9 +573,10 @@ void ui_dashboard_update(void)
             lv_label_set_text(c->lbl_glyph, "");
         }
 
-        // Row 2: current → target → EST ("—" when dark)
+        // Row 2: current > target > EST ("--" when dark). Chevron is
+        // LV_SYMBOL_RIGHT: UTF-8 arrows/dashes aren't in the built-in fonts.
         if (!p->online) {
-            lv_label_set_text(c->lbl_temps, "\xE2\x80\x94");
+            lv_label_set_text(c->lbl_temps, "--");
             lv_obj_set_style_text_color(c->lbl_temps, UI_COLOR_TEXT_DIM, 0);
         } else {
             lv_obj_set_style_text_color(c->lbl_temps, lv_color_hex(0xFFFFFF), 0);
@@ -583,15 +586,15 @@ void ui_dashboard_update(void)
                     char tb[12];
                     format_time(tb, sizeof(tb), est);
                     lv_label_set_text_fmt(c->lbl_temps,
-                        "%d\xC2\xB0\xE2\x86\x92%d\xC2\xB0 %s",
+                        "%d\xC2\xB0" LV_SYMBOL_RIGHT "%d\xC2\xB0 %s",
                         (int)p->current_temp, (int)p->target_temp, tb);
                 } else if (est == -2) {
                     lv_label_set_text_fmt(c->lbl_temps,
-                        "%d\xC2\xB0\xE2\x86\x92%d\xC2\xB0 stall",
+                        "%d\xC2\xB0" LV_SYMBOL_RIGHT "%d\xC2\xB0 stall",
                         (int)p->current_temp, (int)p->target_temp);
                 } else {
                     lv_label_set_text_fmt(c->lbl_temps,
-                        "%d\xC2\xB0\xE2\x86\x92%d\xC2\xB0",
+                        "%d\xC2\xB0" LV_SYMBOL_RIGHT "%d\xC2\xB0",
                         (int)p->current_temp, (int)p->target_temp);
                 }
             } else {
@@ -604,6 +607,9 @@ void ui_dashboard_update(void)
         if (gs->goal_alarm[slot] == ALARM_ACTIVE) {
             lv_label_set_text(c->lbl_alarm, "GOAL REACHED");
             lv_obj_set_style_text_color(c->lbl_alarm, UI_COLOR_GREEN, 0);
+        } else if (recon) {
+            lv_label_set_text(c->lbl_alarm, "reconnecting...");
+            lv_obj_set_style_text_color(c->lbl_alarm, UI_COLOR_YELLOW, 0);
         } else if (dark) {
             lv_label_set_text(c->lbl_alarm,
                               wireless ? "LOST - batt? range?" : "LOST - unplugged?");
@@ -619,12 +625,18 @@ void ui_dashboard_update(void)
             lv_label_set_text(c->lbl_alarm, "");
         }
 
-        // Border = alarm class (focus repaints on top in update_focus_visual)
+        // Border: FOCUS wins (thick accent — this loop runs every LVGL
+        // pass, so it must own the border or it erases the focus ring),
+        // then alarm class, then idle gray.
+        bool focused = (s_mode == DASH_MODE_NAV &&
+                        s_focus == page * CARDS_ON_SCREEN + ci + 1);
         lv_color_t bc = lv_color_hex(0x333333);
         if (gs->probe_alarm[slot] == ALARM_ACTIVE ||
             gs->lost_alarm[slot] == ALARM_ACTIVE || dark) bc = UI_COLOR_RED;
         else if (gs->goal_alarm[slot] == ALARM_ACTIVE) bc = UI_COLOR_GREEN;
-        lv_obj_set_style_border_color(c->card, bc, 0);
+        lv_obj_set_style_border_width(c->card, focused ? 3 : 1, 0);
+        lv_obj_set_style_border_color(c->card,
+                                      focused ? UI_COLOR_ACCENT : bc, 0);
     }
 
     if (rc == 0) lv_obj_clear_flag(s_lbl_noprobes, LV_OBJ_FLAG_HIDDEN);

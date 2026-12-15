@@ -159,11 +159,12 @@ void grill_state_graph_record(void)
     // the pitmaster managed the fire, and it must always be on the chart.
     s_state.graph_target[idx] = (int16_t)s_state.grill_target;
     for (int i = 0; i < NUM_MEAT_PROBES; i++) {
-        // Dynamic roster: any reporting probe charts (configured or not);
-        // offline probes chart as 0 = gap (a wireless slot holds its last
-        // reading, which must not draw as live data)
+        // Dynamic roster: any reporting probe charts (configured or not).
+        // FRESH only — a stale/reconnecting slot holds its last reading,
+        // which must chart as a gap, not as live data.
         probe_state_t *p = &s_state.probes[i];
-        s_state.graph_probe[i][idx] = p->online ? p->current_temp : 0.0f;
+        s_state.graph_probe[i][idx] =
+            (p->link == LINK_FRESH) ? p->current_temp : 0.0f;
     }
     s_state.graph_index = (idx + 1) % GRAPH_HISTORY_SIZE;
     if (s_state.graph_count < GRAPH_HISTORY_SIZE) s_state.graph_count++;

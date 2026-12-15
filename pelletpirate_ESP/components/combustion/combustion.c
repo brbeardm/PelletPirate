@@ -61,7 +61,12 @@ static const char *TAG = "combustion";
 #define MAX_TRACKED         8         // registry slots (fleet grows to 4)
 #define LOG_PERIOD_MS       5000
 #define FEED_PERIOD_MS      1000
-#define STALE_SEC           30        // online = ad within this (spec §4)
+// Patience ladder (user-tuned 2026-12-15): ads land every ~1-2s, so a 15s
+// gap means the link is struggling (lid, foil wrap, body in the way) —
+// show RECONNECTING, keep the last data, no alarm. Only a 75s gap goes
+// LOST (gray card + alarm). A brisket wrap must not ring the phone.
+#define LINK_RECON_SEC      15
+#define LINK_LOST_SEC       75
 #define DISCOVER_FRESH_SEC  120       // discovered list: heard this recently
 
 // Passive scan duty cycle, units of 0.625 ms
@@ -403,8 +408,11 @@ static void feed_task(void *arg)
             xSemaphoreGive(s_lock);
 
             int gslot = WIRELESS_SLOT_BASE + i;
-            bool online = have &&
-                          (now - snap.last_seen_us) < STALE_SEC * 1000000LL;
+            int64_t age_us = have ? (now - snap.last_seen_us) : INT64_MAX;
+            uint8_t link = (age_us < LINK_RECON_SEC * 1000000LL) ? LINK_FRESH
+                         : (age_us < LINK_LOST_SEC * 1000000LL)  ? LINK_RECON
+                                                                 : LINK_LOST;
+            bool online = (link != LINK_LOST);
 
             grill_mode_t mode;
             grill_state_lock();
@@ -414,6 +422,7 @@ static void feed_task(void *arg)
             p->serial = serial;
             p->wnum = wnum;
             p->online = online;
+            p->link = (serial != 0) ? link : LINK_LOST;
             if (online) {
                 p->rssi = snap.rssi;
                 p->batt_low = snap.batt_low;
@@ -552,7 +561,7 @@ static void fill_info(combustion_probe_info_t *o, const comb_probe_t *e,
         o->ambient_f = c_to_f(e->temps_c[e->vamb]);
         o->rssi = e->rssi;
         o->batt_low = e->batt_low;
-        o->online = (now - e->last_seen_us) < STALE_SEC * 1000000LL;
+        o->online = (now - e->last_seen_us) < LINK_LOST_SEC * 1000000LL;
         o->age_s = (int)((now - e->last_seen_us) / 1000000);
     } else {
         o->age_s = -1;

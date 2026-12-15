@@ -17,6 +17,7 @@
 #include "cooklog.h"
 #include "encoder.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -79,6 +80,15 @@ static char s_work_food[16];
 static float s_work_alarm;
 static char s_work_alarm_type[16];
 static int s_saved_meat_idx, s_saved_alarm_idx;
+
+// Pre-press jiggle undo: pushing the knob can turn it one detent just
+// before the click registers, silently changing the digit being confirmed.
+// Remember the value each rotation REPLACED; a click arriving within the
+// window restores it first — the click locks what the user was looking at.
+#define ROT_UNDO_WINDOW_US (300 * 1000)
+static int64_t s_last_rot_us = 0;
+static int s_rot_prev_val = 0;     // digit value before the last rotation
+static int s_rot_prev_pos = -1;    // which digit it applied to
 
 static void update_all(void);
 
@@ -312,6 +322,51 @@ static void timer_cb(lv_timer_t *timer) {
     int diff = encoder_get_diff();
     encoder_btn_event_t btn = encoder_get_button_event();
 
+    // Hold = back one step, anywhere in the wizard. A mis-click no longer
+    // means riding the whole flow to Save and starting over.
+    if (btn == ENCODER_BTN_LONG) {
+        switch (s_state) {
+        case LVL1_SCROLL:
+            go_main_direct();
+            return;
+        case LVL2_SCROLL:
+            if (s_from_dashboard) { go_main_direct(); return; }
+            s_state = LVL1_SCROLL;
+            s_cursor = s_probe_idx;
+            break;
+        case LVL3_TARGET_DIGITS:
+            if (s_digit_pos > 0) s_digit_pos--;
+            else { s_state = LVL2_SCROLL; s_cursor = L2_TARGET; }
+            break;
+        case LVL3_PICK_MEAT:
+            init_target_digits();
+            s_state = LVL3_TARGET_DIGITS;
+            break;
+        case LVL3_ALARM_DIGITS:
+            if (s_digit_pos > 0) {
+                s_digit_pos--;
+            } else if (s_full_workflow) {
+                s_cursor = s_saved_meat_idx >= 0 ? s_saved_meat_idx : 0;
+                s_state = LVL3_PICK_MEAT;
+            } else {
+                s_state = LVL2_SCROLL;
+                s_cursor = L2_ALARM;
+            }
+            break;
+        case LVL3_PICK_ALARM:
+            init_alarm_digits();
+            s_state = LVL3_ALARM_DIGITS;
+            break;
+        case LVL3_SAVE:
+            s_state = LVL2_SCROLL;
+            s_cursor = L2_SAVE;
+            break;
+        }
+        s_rot_prev_pos = -1;
+        update_all();
+        return;
+    }
+
     switch (s_state) {
 
     case LVL1_SCROLL:
@@ -374,12 +429,21 @@ static void timer_cb(lv_timer_t *timer) {
     case LVL3_TARGET_DIGITS:
         if (diff != 0) {
             int mx = (s_digit_pos == 0) ? 4 : 9;
+            s_rot_prev_val = s_digit_vals[s_digit_pos];
+            s_rot_prev_pos = s_digit_pos;
+            s_last_rot_us = esp_timer_get_time();
             s_digit_vals[s_digit_pos] += diff;
             if (s_digit_vals[s_digit_pos] > mx) s_digit_vals[s_digit_pos] = 0;
             if (s_digit_vals[s_digit_pos] < 0) s_digit_vals[s_digit_pos] = mx;
             update_all();
         }
         if (btn == ENCODER_BTN_SHORT) {
+            // Undo a rotation that landed just before the click (press jiggle)
+            if (s_rot_prev_pos == s_digit_pos &&
+                esp_timer_get_time() - s_last_rot_us < ROT_UNDO_WINDOW_US) {
+                s_digit_vals[s_digit_pos] = s_rot_prev_val;
+            }
+            s_rot_prev_pos = -1;
             s_digit_pos++;
             if (s_digit_pos >= 3) {
                 s_work_target = (float)get_digit_value();
@@ -431,6 +495,9 @@ static void timer_cb(lv_timer_t *timer) {
 
     case LVL3_ALARM_DIGITS:
         if (diff != 0) {
+            s_rot_prev_val = s_digit_vals[s_digit_pos];
+            s_rot_prev_pos = s_digit_pos;
+            s_last_rot_us = esp_timer_get_time();
             if (s_digit_pos == 0) {
                 s_digit_vals[0] += diff;
                 if (s_digit_vals[0] > 4) s_digit_vals[0] = 0;
@@ -443,6 +510,13 @@ static void timer_cb(lv_timer_t *timer) {
             update_all();
         }
         if (btn == ENCODER_BTN_SHORT) {
+            // Undo a rotation that landed just before the click (press jiggle)
+            if (s_rot_prev_pos == s_digit_pos &&
+                esp_timer_get_time() - s_last_rot_us < ROT_UNDO_WINDOW_US) {
+                s_digit_vals[s_digit_pos] = s_rot_prev_val;
+                update_all();
+            }
+            s_rot_prev_pos = -1;
             if (s_digit_pos == 0 && s_digit_vals[0] == 0) {
                 // OFF → skip alarm type
                 s_work_alarm = 0;
@@ -656,6 +730,12 @@ lv_obj_t *ui_set_probes_create(void) {
     lv_obj_set_style_text_font(l1, &lv_font_montserrat_16, 0);
     lv_obj_set_style_text_color(l1, lv_color_hex(0xFFFFFF), 0);
     lv_obj_center(l1);
+
+    lv_obj_t *hint = lv_label_create(s_screen);
+    lv_label_set_text(hint, "hold = back");
+    lv_obj_set_style_text_font(hint, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(hint, UI_COLOR_TEXT_DIM, 0);
+    lv_obj_align(hint, LV_ALIGN_BOTTOM_RIGHT, -8, -10);
 
     s_btn_save = lv_button_create(s_screen);
     lv_obj_set_size(s_btn_save, 90, 32);

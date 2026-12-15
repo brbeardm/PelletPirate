@@ -46,8 +46,11 @@ typedef struct {
     // Unified lifecycle (wired + wireless): detected -> active -> stale.
     // Wired: temp_task sets online from consecutive valid RTD reads (the
     // 0.0F fault convention stays for current_temp itself). Wireless: the
-    // combustion feeder sets online from ad freshness (~30s).
-    bool online;
+    // combustion feeder runs a patience ladder — a brief ad gap (lid, foil
+    // wrap, body in the way) shows RECONNECTING with the last data held,
+    // and only a sustained gap goes LOST/offline.
+    bool online;            // link > 0: probe is on the roster, data shown
+    uint8_t link;           // LINK_FRESH / LINK_RECON / LINK_LOST (below)
     bool seen_cook;         // was online at some point this cook (gates the
                             // lost alarm: a jack that was never plugged in
                             // must not ring)
@@ -67,6 +70,14 @@ typedef struct {
 #define NUM_WIRELESS_PROBES 4
 #define WIRELESS_SLOT_BASE  4
 #define NUM_MEAT_PROBES     8
+
+// Link-quality ladder for probe_state_t.link. Wired probes are binary
+// (FRESH/LOST). Wireless get the RECON middle state: data holds on screen
+// with a "reconnecting" hint, no alarm — only a sustained gap escalates.
+// CSV w/a columns log FRESH data only (stale temps must not chart as live).
+#define LINK_LOST   0
+#define LINK_RECON  1
+#define LINK_FRESH  2
 
 // Target temp limits
 #define TARGET_TEMP_MIN 100

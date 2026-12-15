@@ -116,8 +116,10 @@ static void build_row(char *buf, int len, char ev, const char *note)
         }
     }
     for (int i = WIRELESS_SLOT_BASE; i < NUM_MEAT_PROBES; i++) {
+        // FRESH only: during a RECONNECTING gap the slot holds its last
+        // reading, which must log as a gap, not as live data
         probe_state_t *p = &gs->probes[i];
-        if (p->enabled && p->online && p->current_temp > 0) {
+        if (p->enabled && p->link == LINK_FRESH && p->current_temp > 0) {
             n += snprintf(pcols + n, sizeof(pcols) - n, "%.1f,", p->current_temp);
         } else {
             n += snprintf(pcols + n, sizeof(pcols) - n, ",");
@@ -125,7 +127,7 @@ static void build_row(char *buf, int len, char ev, const char *note)
     }
     for (int i = WIRELESS_SLOT_BASE; i < NUM_MEAT_PROBES; i++) {
         probe_state_t *p = &gs->probes[i];
-        if (p->online) {
+        if (p->link == LINK_FRESH) {
             n += snprintf(pcols + n, sizeof(pcols) - n, "%.1f,", p->ambient_temp);
         } else {
             n += snprintf(pcols + n, sizeof(pcols) - n, ",");
