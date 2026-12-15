@@ -23,6 +23,7 @@
 #include "ui.h"
 #include "ui_styles.h"
 #include "grill_state.h"
+#include "combustion.h"
 #include "encoder.h"
 #include "esp_log.h"
 #include "esp_timer.h"
@@ -72,9 +73,23 @@ static dash_mode_t s_mode;
 static int s_adj_target;
 static lv_timer_t *s_enc_timer = NULL;
 
-// Active roster snapshot (slot indices), rebuilt each update
-static int s_roster[NUM_MEAT_PROBES];
+// Active roster snapshot, rebuilt each update. slot >= 0 = a real probe
+// slot; slot < 0 = a DETECTED wireless probe not yet activated — it joins
+// the grid as a click-to-add card (admission happens where you look).
+typedef struct {
+    int slot;
+    uint32_t serial;    // detected entries only
+    float core_f;
+    uint8_t wnum;       // reserved W label (0 = brand new)
+} roster_ent_t;
+static roster_ent_t s_roster[NUM_MEAT_PROBES + NUM_WIRELESS_PROBES];
 static int s_roster_count;
+
+// Discovered-probe cache: combustion_get_discovered hits NVS (reserved-W
+// lookups), so refresh at 1 Hz, not every 16 ms LVGL pass
+static combustion_probe_info_t s_disc[NUM_WIRELESS_PROBES];
+static int s_disc_count;
+static int64_t s_disc_last_us;
 
 static void go_main_direct(void)
 {
@@ -167,7 +182,17 @@ static void dash_encoder_timer_cb(lv_timer_t *timer)
                 s_mode = DASH_MODE_ADJUST;
                 update_focus_visual();
             } else if (s_focus >= 1 && s_focus <= s_roster_count) {
-                open_probe_setup(s_roster[s_focus - 1]); return;
+                roster_ent_t *re = &s_roster[s_focus - 1];
+                if (re->slot >= 0) {
+                    open_probe_setup(re->slot); return;
+                }
+                // Detected card: one click activates (spec §3 admission)
+                int slot = combustion_activate(re->serial);
+                ESP_LOGI(TAG, "dashboard activate %08lX -> slot %d",
+                         (unsigned long)re->serial, slot);
+                s_disc_last_us = 0;          // force a discovered refresh
+                ui_dashboard_update();
+                update_focus_visual();
             } else {
                 go_main_direct(); return;
             }
@@ -391,6 +416,14 @@ void ui_dashboard_update(void)
 {
     if (!s_screen) return;
 
+    // Refresh the discovered-probe cache at 1 Hz. Takes the combustion
+    // lock + NVS reads, so it runs BEFORE the grill_state lock.
+    int64_t now_us = esp_timer_get_time();
+    if (s_disc_last_us == 0 || now_us - s_disc_last_us > 1000000) {
+        s_disc_last_us = now_us;
+        s_disc_count = combustion_get_discovered(s_disc, NUM_WIRELESS_PROBES);
+    }
+
     grill_state_lock();
     grill_state_t *gs = grill_state_get();
 
@@ -436,18 +469,36 @@ void ui_dashboard_update(void)
         lv_label_set_text(s_lbl_target, buf);
     }
 
-    // Rebuild the active roster: wireless first (W order), then wired.
+    // Rebuild the active roster: wireless first (W order), then wired,
+    // then DETECTED wireless probes as click-to-add cards.
     // Active = reporting (online) or configured (enabled).
-    int roster[NUM_MEAT_PROBES], rc = 0;
+    roster_ent_t roster[NUM_MEAT_PROBES + NUM_WIRELESS_PROBES];
+    int rc = 0;
     for (int w = 1; w <= 99 && rc < NUM_WIRELESS_PROBES; w++) {   // W order
         for (int i = WIRELESS_SLOT_BASE; i < NUM_MEAT_PROBES; i++) {
             probe_state_t *p = &gs->probes[i];
-            if (p->wnum == w && (p->online || p->enabled)) roster[rc++] = i;
+            if (p->wnum == w && (p->online || p->enabled)) {
+                roster[rc].slot = i;
+                roster[rc].serial = 0;
+                rc++;
+            }
         }
     }
     for (int i = 0; i < NUM_WIRED_PROBES; i++) {
         probe_state_t *p = &gs->probes[i];
-        if (p->online || p->enabled) roster[rc++] = i;
+        if (p->online || p->enabled) {
+            roster[rc].slot = i;
+            roster[rc].serial = 0;
+            rc++;
+        }
+    }
+    for (int i = 0; i < s_disc_count &&
+                    rc < (int)(sizeof(roster) / sizeof(roster[0])); i++) {
+        roster[rc].slot = -1;
+        roster[rc].serial = s_disc[i].serial;
+        roster[rc].core_f = s_disc[i].core_f;
+        roster[rc].wnum = s_disc[i].wnum;
+        rc++;
     }
     for (int i = 0; i < rc; i++) s_roster[i] = roster[i];
     bool roster_changed = (rc != s_roster_count);
@@ -469,7 +520,26 @@ void ui_dashboard_update(void)
         }
         lv_obj_clear_flag(c->card, LV_OBJ_FLAG_HIDDEN);
 
-        int slot = roster[ri];
+        if (roster[ri].slot < 0) {
+            // DETECTED card: teal, one click adds it to the roster
+            roster_ent_t *re = &roster[ri];
+            if (re->wnum > 0)
+                lv_label_set_text_fmt(c->lbl_name, "NEW W%u", re->wnum);
+            else
+                lv_label_set_text(c->lbl_name, "NEW PROBE");
+            lv_obj_set_style_text_color(c->lbl_name, UI_COLOR_ACCENT2, 0);
+            lv_label_set_text(c->lbl_glyph, LV_SYMBOL_PLUS);
+            lv_obj_set_style_text_color(c->lbl_glyph, UI_COLOR_ACCENT2, 0);
+            lv_label_set_text_fmt(c->lbl_temps, "%d\xC2\xB0  %08lX",
+                                  (int)re->core_f, (unsigned long)re->serial);
+            lv_obj_set_style_text_color(c->lbl_temps, lv_color_hex(0xFFFFFF), 0);
+            lv_label_set_text(c->lbl_alarm, "click to ADD");
+            lv_obj_set_style_text_color(c->lbl_alarm, UI_COLOR_ACCENT2, 0);
+            lv_obj_set_style_border_color(c->card, UI_COLOR_ACCENT2, 0);
+            continue;
+        }
+
+        int slot = roster[ri].slot;
         probe_state_t *p = &gs->probes[slot];
         bool wireless = (slot >= WIRELESS_SLOT_BASE);
         bool dark = p->enabled && !p->online;   // configured, gone quiet

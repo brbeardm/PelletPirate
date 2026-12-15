@@ -54,6 +54,11 @@ button.warn{border-color:#FF4444;color:#FF4444}
 /* Configured probe gone dark mid-cook: gray-not-vanish (unified lifecycle).
    The red border ties it to the LOST alarm; content dims but stays put. */
 .card.offl{opacity:.45;border-color:#FF4444}
+/* Newly detected wireless probe: joins the COOK roster as a dashed card —
+   tap it once to add it to the cook (admission happens where you look) */
+.card.det{border:2px dashed #00D4AA;cursor:pointer}
+.card.det .nm{color:#00D4AA}
+.addbtn{display:inline-block;border:2px solid #00D4AA;color:#00D4AA;border-radius:16px;padding:6px 18px;font-size:.9rem;font-weight:700;margin-top:6px}
 .wx{color:#777;font-size:.74rem;min-height:1.1em}
 .wx .bat{color:#FFC107}
 .wlrow{display:flex;align-items:center;justify-content:center;gap:8px;margin:7px 0;flex-wrap:wrap}
@@ -63,13 +68,15 @@ button.warn{border-color:#FF4444;color:#FF4444}
 .spark{width:100%;height:28px;display:block;margin-top:4px}
 .card .prow{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:5px}
 .link{color:#555;font-size:.72rem;margin-top:16px}
-#editor{display:none;position:fixed;inset:0;background:rgba(0,0,0,.93);z-index:10;padding:26px 18px;overflow-y:auto}
+/* Overlays must sit ABOVE the sticky nav (z 40) — with the editor below it
+   the tabs stayed clickable and switched pages behind the open editor */
+#editor{display:none;position:fixed;inset:0;background:rgba(0,0,0,.93);z-index:60;padding:26px 18px;overflow-y:auto}
 #editor h2{color:#FF6B35;font-size:1.05rem;letter-spacing:2px;margin:0 0 18px}
 .erow{display:flex;align-items:center;justify-content:center;gap:14px;margin:10px 0}
 .eval{color:#FF6B35;font-size:1.6rem;font-weight:600;min-width:96px;cursor:pointer}
 select{background:#111;color:#eee;border:2px solid #555;border-radius:8px;font-size:1.05rem;padding:10px;width:230px;margin:6px 0}
 .ebtns{display:flex;justify-content:center;gap:14px;margin-top:22px}
-#modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:20}
+#modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:70}
 .mbox{background:#111;border:2px solid #FF6B35;border-radius:12px;max-width:300px;margin:34vh auto 0;padding:22px 18px}
 .mbox .mtxt{font-size:1.05rem;line-height:1.45}
 .mbox .msub{color:#888;font-size:.85rem;margin-top:6px}
@@ -126,13 +133,11 @@ nav a.on{color:#FF6B35;font-weight:700;background:#1a1208}
 </div></section>
 
 <section class="tab" id="tab-probes"><div class="wrap">
-<div class="lbl">WIRED JACKS</div>
-<div id="pconf" style="margin-top:8px"></div>
-<div class="lbl" style="margin-top:20px">WIRELESS &middot; ACTIVE</div>
-<div id="wbound" style="margin-top:6px"><span style="color:#555;font-size:.8rem">none</span></div>
-<div class="lbl" style="margin-top:20px">WIRELESS &middot; DETECTED</div>
-<div id="wfound" style="margin-top:6px"><span style="color:#555;font-size:.8rem">listening&hellip;</span></div>
-<div style="color:#555;font-size:.72rem;margin-top:14px;line-height:1.6">New probes appear under DETECTED when first heard (wake one off its charger).<br>ACTIVATE adds it to the cook roster forever &mdash; one tap, once per probe.</div>
+<div class="lbl">PROBES ON THIS COOK &middot; targets &amp; alarms</div>
+<div id="pconf" style="margin-top:8px"><span style="color:#555;font-size:.8rem">none active</span></div>
+<div class="lbl" style="margin-top:20px">EMPTY WIRED JACKS</div>
+<div id="pjacks" style="margin-top:6px"></div>
+<div style="color:#555;font-size:.72rem;margin-top:14px;line-height:1.6">New probes join from the COOK screen: plug in a wired probe, or wake a<br>wireless one off its charger and tap its card to add it. FORGET here removes<br>a wireless probe from the roster (one tap re-adds it later, same W number).</div>
 </div></section>
 
 <section class="tab" id="tab-graphs"><div class="wrap">
@@ -218,7 +223,7 @@ nav a.on{color:#FF6B35;font-weight:700;background:#1a1208}
 
 <div class="link" id="link"></div>
 
-<div id="logov" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.95);z-index:15;padding:20px 8px;overflow-y:auto">
+<div id="logov" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.95);z-index:60;padding:20px 8px;overflow-y:auto">
   <h2 id="loghead" style="color:#FF6B35;font-size:.95rem;letter-spacing:1px;margin:0 0 10px"></h2>
   <canvas id="lcv" width="700" height="380" style="width:100%;max-width:640px"></canvas>
   <div id="llegend" style="font-size:.78rem;margin-top:4px"></div>
@@ -227,7 +232,7 @@ nav a.on{color:#FF6B35;font-weight:700;background:#1a1208}
   </div>
 </div>
 
-<div id="wifiov" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.93);z-index:15;padding:26px 18px;overflow-y:auto">
+<div id="wifiov" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.93);z-index:60;padding:26px 18px;overflow-y:auto">
   <h2 style="color:#FF6B35;font-size:1.05rem;letter-spacing:2px;margin:0 0 12px">CHANGE WI-FI</h2>
   <div id="wlist"></div>
   <div id="wpw" style="display:none">
@@ -291,13 +296,6 @@ var tgtVal = null, pending = null, ws = null, pollTimer = null, curMode = '', la
 var NP = 8, WBASE = 4;   // 8 probe slots; 4-7 are wireless (matches firmware)
 
 (function(){
-  // PROBES tab: wired jack config list (jack labels fill in from status)
-  var pc = '';
-  for (var n = 0; n < 4; n++) {
-    pc += '<div style="margin:6px 0"><button class="sm" style="min-width:250px" ' +
-      'onclick="eOpen('+n+')" id="pcfg'+n+'">&hellip;</button></div>';
-  }
-  document.getElementById('pconf').innerHTML = pc;
   var m = '', a = '';
   for (var j = 0; j < MEATS.length; j++) m += '<option>'+MEATS[j]+'</option>';
   for (var k = 0; k < ALARMS.length; k++) a += '<option>'+ALARMS[k]+'</option>';
@@ -332,10 +330,13 @@ function rosterOf(s){
 }
 
 // Build/reorder the card DOM only when the roster composition changes;
-// value updates happen in place at 1 Hz.
+// value updates happen in place at 1 Hz. Detected-but-unactivated wireless
+// probes (lastWl.found) join the grid as dashed teal cards — admission
+// happens right on the COOK screen with one tap.
 var curRoster = '';
 function buildCards(s, roster){
-  var sig = roster.join(',');
+  var found = (lastWl && lastWl.enabled) ? lastWl.found : [];
+  var sig = roster.join(',') + '|' + found.map(function(f){ return f.sn; }).join(',');
   if (sig === curRoster) return;
   curRoster = sig;
   var html = '';
@@ -352,8 +353,18 @@ function buildCards(s, roster){
       '<canvas class="spark" id="sp'+i+'" width="220" height="34"></canvas>' +
       '</div>';
   }
+  for (var d = 0; d < found.length; d++) {
+    var f = found[d];
+    html += '<div class="card det" id="det'+f.sn+'" onclick="wlActivate(\''+f.sn+'\')">' +
+      '<div class="nm">NEW PROBE' + (f.wn > 0 ? ' &middot; W'+f.wn : '') + '</div>' +
+      '<div class="ct" id="dct'+f.sn+'">' + Math.round(f.core) + '°</div>' +
+      '<div class="wx" id="dwx'+f.sn+'">' + f.rssi + ' dBm &middot; ' + f.sn + '</div>' +
+      '<div><span class="addbtn">TAP TO ADD' + (f.wn > 0 ? ' AS W'+f.wn : '') + '</span></div>' +
+      '</div>';
+  }
   document.getElementById('probes').innerHTML = html;
-  document.getElementById('noprobes').style.display = roster.length ? 'none' : '';
+  document.getElementById('noprobes').style.display =
+    (roster.length || found.length) ? 'none' : '';
   if (lastGraph) drawSparks(lastGraph);   // fresh canvases need a redraw
 }
 
@@ -366,7 +377,6 @@ function showTab(t){
     document.getElementById('nv-'+TABS[i]).className = TABS[i] === t ? 'on' : '';
   }
   if (t === 'graphs') loadGraph();   // fresh draw on entry (30s timer covers the rest)
-  wlPoll(t === 'probes');            // wireless lists refresh while visible
 }
 window.addEventListener('hashchange', function(){ showTab(location.hash.slice(1)); });
 
@@ -543,15 +553,64 @@ function render(s){
       }
       document.getElementById('inf'+i).innerHTML = inf;
     }
-    // PROBES tab wired list mirrors live state (wireless lists come from
-    // the /api/wireless poll)
-    for (var n = 0; n < WBASE; n++) {
-      var pw = s.p[n];
-      document.getElementById('pcfg'+n).textContent =
-        labelOf(s, n) + (pw.on ? ' · plugged ' + Math.round(pw.t) + '°' : ' · empty') +
-        (pw.en ? ' · ' + (pw.fd || 'set') + ' ' + pw.tg + '°' : ' · not set');
-    }
+    pRender(s);
     psRender(s);
+  }
+}
+
+// --- PROBES tab: the active roster's cook/alarm config, plus empty wired
+// jacks for config-ahead. Rows rebuild only when composition or config
+// changes (a 1 Hz innerHTML rebuild would eat button taps mid-press);
+// temps update in place.
+var pSig = '';
+function pRender(s){
+  var roster = rosterOf(s);
+  var snOf = {};   // wireless slot -> serial (for FORGET)
+  if (lastWl && lastWl.enabled)
+    for (var b = 0; b < lastWl.bound.length; b++)
+      snOf[lastWl.bound[b].slot] = lastWl.bound[b].sn;
+  var empty = [];
+  for (var n = 0; n < WBASE; n++) if (!s.p[n].on && !s.p[n].en) empty.push(n);
+
+  var sig = roster.map(function(i){
+    var p = s.p[i];
+    return i + ':' + (p.en?1:0) + ':' + p.tg + ':' + p.am + ':' +
+           (p.fd||'') + ':' + (p.at||'') + ':' + (snOf[i]||'');
+  }).join('|') + '#' + empty.join(',') + '#' + s.gj;
+  if (sig !== pSig) {
+    pSig = sig;
+    var html = '';
+    for (var k = 0; k < roster.length; k++) {
+      var i = roster[k], p = s.p[i];
+      html += '<div class="wlrow"><span class="wnm">' + labelOf(s, i) + '</span>' +
+        '<span class="winfo" id="prt' + i + '"></span>' +
+        '<span class="winfo" style="color:#888">' +
+          (p.en ? esc(p.fd || 'set') + ' ' + p.tg + '°' +
+                  (p.am > 0 ? ' · alarm ' + p.am + '° ' + esc(p.at || '') : '')
+                : 'not set') + '</span>' +
+        '<button class="sm" style="height:32px;font-size:.7rem" onclick="eOpen(' + i + ')">CONFIG</button>' +
+        (i >= WBASE && snOf[i]
+          ? '<button class="sm" style="height:32px;font-size:.7rem;color:#FF5555;border-color:#FF5555" ' +
+            'onclick="wlForget(\'' + snOf[i] + '\',' + (p.wn || 0) + ')">FORGET</button>'
+          : '') +
+        '</div>';
+    }
+    document.getElementById('pconf').innerHTML = html ||
+      '<span style="color:#555;font-size:.8rem">none active — add probes from the COOK screen</span>';
+    var jh = '';
+    for (var e2 = 0; e2 < empty.length; e2++) {
+      var j = empty[e2];
+      jh += '<div class="wlrow" style="opacity:.55"><span class="wnm">' + labelOf(s, j) + '</span>' +
+        '<span class="winfo">empty</span>' +
+        '<button class="sm" style="height:32px;font-size:.7rem" onclick="eOpen(' + j + ')">CONFIG AHEAD</button></div>';
+    }
+    document.getElementById('pjacks').innerHTML = jh ||
+      '<span style="color:#555;font-size:.8rem">all jacks in use</span>';
+  }
+  for (var k2 = 0; k2 < roster.length; k2++) {
+    var i2 = roster[k2];
+    var el = document.getElementById('prt' + i2);
+    if (el) el.textContent = s.p[i2].on ? Math.round(s.p[i2].t) + '°' : 'offline';
   }
 }
 
@@ -1120,52 +1179,36 @@ async function hpCmd(c){
 }
 
 // --- Wireless probes: discovery + one-tap activation (spec §3) ---
-// Discovery never stops (scanning IS the data link); this list is the
-// admission gate. New serials appear under DETECTED; ACTIVATE binds them
-// to a sticky W number forever. Ghosts (Display beacons) never appear —
-// the firmware filters non-direct-heard serials.
-var wlTimer = null;
+// Discovery never stops (scanning IS the data link). Newly detected probes
+// surface as dashed cards ON THE COOK SCREEN — tap once to add. Ghosts
+// (Display beacons) never appear: the firmware requires a direct ad first.
+// Polled globally (small JSON) so a probe waking off its charger shows up
+// within seconds no matter which tab is open.
+var lastWl = null;
 async function wlLoad(){
   try{
     var r = await fetch('/api/wireless');
     var d = await r.json();
-    var bh = '', fh = '', i;
-    if (!d.enabled) {
-      document.getElementById('wbound').innerHTML =
-        '<span style="color:#555;font-size:.8rem">wireless not supported on this board</span>';
-      document.getElementById('wfound').innerHTML = '';
-      return;
+    lastWl = d;
+    // Live-refresh the detected cards' values; membership changes rebuild
+    // the whole grid on the next render tick (buildCards signature)
+    if (d.enabled) for (var i = 0; i < d.found.length; i++) {
+      var f = d.found[i];
+      var ct = document.getElementById('dct'+f.sn);
+      if (ct) {
+        ct.textContent = Math.round(f.core) + '°';
+        document.getElementById('dwx'+f.sn).textContent =
+          f.rssi + ' dBm · ' + f.sn;
+      }
     }
-    for (i = 0; i < d.bound.length; i++) {
-      var b = d.bound[i];
-      bh += '<div class="wlrow"><span class="wnm">W' + b.wn + '</span>' +
-        '<span class="winfo">' + (b.on ? Math.round(b.core) + '° · pit ' + Math.round(b.amb) +
-          '° · ' + b.rssi + ' dBm' + (b.bl ? ' · <span style="color:#FFC107">BATT LOW</span>' : '')
-          : (b.age < 0 ? 'not seen since boot' : 'offline ' + b.age + 's')) + '</span>' +
-        '<span class="wsn">' + b.sn + '</span>' +
-        '<button class="sm" style="height:32px;font-size:.7rem" onclick="eOpen(' + b.slot + ')">CONFIG</button>' +
-        '<button class="sm" style="height:32px;font-size:.7rem;color:#FF5555;border-color:#FF5555" ' +
-          'onclick="wlForget(\'' + b.sn + '\',' + b.wn + ')">FORGET</button></div>';
-    }
-    for (i = 0; i < d.found.length; i++) {
-      var fdp = d.found[i];
-      fh += '<div class="wlrow"><span class="wsn">' + fdp.sn + '</span>' +
-        '<span class="winfo">' + Math.round(fdp.core) + '° · ' + fdp.rssi + ' dBm</span>' +
-        '<button class="sm" style="height:34px;border-color:#00D4AA;color:#00D4AA" ' +
-          'onclick="wlActivate(\'' + fdp.sn + '\')">ACTIVATE' +
-          (fdp.wn > 0 ? ' (W' + fdp.wn + ')' : '') + '</button></div>';
-    }
-    document.getElementById('wbound').innerHTML = bh ||
-      '<span style="color:#555;font-size:.8rem">none</span>';
-    document.getElementById('wfound').innerHTML = fh ||
-      '<span style="color:#555;font-size:.8rem">nothing new heard — wake a probe off its charger</span>';
+    if (last) render(last);   // apply membership changes immediately
   }catch(e){}
 }
 async function wlActivate(sn){
   try{
     var r = await fetch('/api/wireless', { method:'POST', body:'activate ' + sn });
     if (!r.ok) alert(await r.text());
-    wlLoad(); poll();
+    await wlLoad(); poll();
   }catch(e){}
 }
 async function wlForget(sn, wn){
@@ -1175,13 +1218,10 @@ async function wlForget(sn, wn){
   try{
     var r = await fetch('/api/wireless', { method:'POST', body:'forget ' + sn });
     if (!r.ok) alert(await r.text());
-    wlLoad(); poll();
+    await wlLoad(); poll();
   }catch(e){}
 }
-function wlPoll(on){
-  if (on && !wlTimer) { wlLoad(); wlTimer = setInterval(wlLoad, 5000); }
-  if (!on && wlTimer) { clearInterval(wlTimer); wlTimer = null; }
-}
+setInterval(wlLoad, 5000);
 
 // --- PID Control Source (Settings; safety stays on the wired RTD) ---
 var psBuilt = '', psBusy = false;
