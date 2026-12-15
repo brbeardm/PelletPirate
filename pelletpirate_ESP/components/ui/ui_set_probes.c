@@ -53,6 +53,7 @@ static lv_obj_t *s_screen;
 static lv_timer_t *s_timer;
 
 static lv_obj_t *s_lbl_mode;
+static lv_obj_t *s_lbl_serial;   // wireless slots: broadcast serial (troubleshooting)
 static lv_obj_t *s_lbl_probe_temp;
 static lv_obj_t *s_probe_btns[NUM_MEAT_PROBES];
 static lv_obj_t *s_lbl_target_title, *s_lbl_alarm_title;
@@ -100,9 +101,20 @@ static void load_probe_data(void) {
     grill_state_lock();
     probe_state_t *p = &grill_state_get()->probes[s_probe_idx];
 
-    char buf[16];
+    char buf[24];
     snprintf(buf, sizeof(buf), "%d\xC2\xB0""F", (int)p->current_temp);
     lv_label_set_text(s_lbl_probe_temp, buf);
+
+    // Wireless: surface the broadcast serial — the probe's permanent
+    // identity (matches the Combustion app + DETECTED list)
+    if (s_probe_idx >= WIRELESS_SLOT_BASE && p->serial != 0) {
+        char lbl[8];
+        grill_state_probe_label(s_probe_idx, lbl, sizeof(lbl));
+        snprintf(buf, sizeof(buf), "%s  %08lX", lbl, (unsigned long)p->serial);
+        lv_label_set_text(s_lbl_serial, buf);
+    } else {
+        lv_label_set_text(s_lbl_serial, "");
+    }
 
     snprintf(buf, sizeof(buf), "%d\xC2\xB0""F", (int)p->target_temp);
     lv_label_set_text(s_lbl_target_val, buf);
@@ -512,6 +524,13 @@ lv_obj_t *ui_set_probes_create(void) {
     lv_obj_set_style_text_font(s_lbl_mode, &lv_font_montserrat_20, 0);
     lv_obj_set_style_text_color(s_lbl_mode, UI_COLOR_ACCENT, 0);
     lv_obj_set_pos(s_lbl_mode, 8, y);
+
+    // Wireless serial, top-right (empty for wired slots)
+    s_lbl_serial = lv_label_create(s_screen);
+    lv_obj_set_style_text_font(s_lbl_serial, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(s_lbl_serial, UI_COLOR_TEXT_DIM, 0);
+    lv_obj_align(s_lbl_serial, LV_ALIGN_TOP_RIGHT, -8, y + 4);
+    lv_label_set_text(s_lbl_serial, "");
     y += 24;
 
     // Probe temp HUGE

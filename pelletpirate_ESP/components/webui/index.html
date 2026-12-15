@@ -588,6 +588,7 @@ function pRender(s){
           (p.en ? esc(p.fd || 'set') + ' ' + p.tg + '°' +
                   (p.am > 0 ? ' · alarm ' + p.am + '° ' + esc(p.at || '') : '')
                 : 'not set') + '</span>' +
+        (i >= WBASE && snOf[i] ? '<span class="wsn">' + snOf[i] + '</span>' : '') +
         '<button class="sm" style="height:32px;font-size:.7rem" onclick="eOpen(' + i + ')">CONFIG</button>' +
         (i >= WBASE && snOf[i]
           ? '<button class="sm" style="height:32px;font-size:.7rem;color:#FF5555;border-color:#FF5555" ' +
@@ -730,8 +731,16 @@ function eOpen(i){
   eIdx = i;
   eTg = p.en ? p.tg : 0;
   eAm = p.en ? p.am : 0;
+  // Wireless: show the broadcast serial next to the W label — the serial
+  // is the probe's permanent identity (what the Combustion app and the
+  // DETECTED list show), so troubleshooting starts here
+  var sn = '';
+  if (i >= WBASE && lastWl && lastWl.enabled) {
+    for (var b = 0; b < lastWl.bound.length; b++)
+      if (lastWl.bound[b].slot === i) { sn = lastWl.bound[b].sn; break; }
+  }
   document.getElementById('ehead').textContent = 'PROBE ' + labelOf(last, i) +
-    (i >= WBASE ? ' · wireless' : '');
+    (i >= WBASE ? ' · wireless' + (sn ? ' · ' + sn : '') : '');
   var mi = MEATS.indexOf(p.fd); document.getElementById('emeat').selectedIndex = mi >= 0 ? mi : 0;
   var ai = ALARMS.indexOf(p.at); document.getElementById('ealarm').selectedIndex = ai >= 0 ? ai : 0;
   eShow();
