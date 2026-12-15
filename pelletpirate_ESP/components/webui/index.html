@@ -137,7 +137,7 @@ nav a.on{color:#FF6B35;font-weight:700;background:#1a1208}
 <div id="pconf" style="margin-top:8px"><span style="color:#555;font-size:.8rem">none active</span></div>
 <div class="lbl" style="margin-top:20px">EMPTY WIRED JACKS</div>
 <div id="pjacks" style="margin-top:6px"></div>
-<div style="color:#555;font-size:.72rem;margin-top:14px;line-height:1.6">New probes join from the COOK screen: plug in a wired probe, or wake a<br>wireless one off its charger and tap its card to add it. FORGET here removes<br>a wireless probe from the roster (one tap re-adds it later, same W number).</div>
+<div style="color:#555;font-size:.72rem;margin-top:14px;line-height:1.6">New probes join from the COOK screen: plug in a wired probe, or wake a<br>wireless one off its charger and tap its card to add it. W numbers run<br>sequentially &mdash; the first probe added is W1. FORGET frees the number.</div>
 </div></section>
 
 <section class="tab" id="tab-graphs"><div class="wrap">
@@ -1222,7 +1222,7 @@ async function wlActivate(sn){
 }
 async function wlForget(sn, wn){
   if (!await showConfirm('Forget W' + wn + '?',
-      'It leaves the roster; its W number stays reserved and one tap re-adds it later',
+      'It leaves the roster and frees its W number; one tap re-adds it later',
       'FORGET', true)) return;
   try{
     var r = await fetch('/api/wireless', { method:'POST', body:'forget ' + sn });

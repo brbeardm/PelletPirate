@@ -103,7 +103,7 @@ static void refresh_lists(void)
     lv_obj_set_pos(s_lbl_found_hdr, 8, y);
     y += 22;
     for (int i = 0; i < nf && r < MAX_ROWS - 1; i++, r++) {
-        if (found[i].wnum > 0) {   // forgotten probe: label stays reserved
+        if (found[i].wnum > 0) {   // the W number the next ADD will assign
             snprintf(buf, sizeof(buf), "%08lX  %d\xC2\xB0  %ddB  ADD (W%u)",
                      (unsigned long)found[i].serial, (int)found[i].core_f,
                      found[i].rssi, found[i].wnum);

@@ -18,9 +18,10 @@
 //     filter: the WiFi Display's own MeatNet beacon only ever arrives as a
 //     repeated/node ad and can never be offered for activation.
 //   - combustion_activate() binds a discovered serial to the first free
-//     wireless slot (grill_state slots 4-7) and assigns its sticky W number
-//     (first-activated order, persisted in NVS forever).
-//   - Known serials rejoin silently, anytime, including mid-cook.
+//     wireless slot (grill_state slots 4-7) and assigns the LOWEST FREE W
+//     number — labels are dense over the configured set (first probe added
+//     is always W1); Forget releases the label. Persisted in NVS.
+//   - Active serials rejoin silently, anytime, including mid-cook.
 // The feeder task pushes core/ambient/rssi/battery into grill_state every
 // second and runs the 30s staleness engine + JOINED/LOST/BATT cook-log
 // events + the wireless-PID-source fallback trigger.
@@ -39,20 +40,21 @@ void combustion_init(void);
 int combustion_status_json(char *buf, size_t len);
 
 // Activate a discovered probe: bind serial to the first free wireless slot,
-// assign the next sticky W number, persist to NVS. Returns the grill_state
+// assign the lowest free W number, persist to NVS. Returns the grill_state
 // slot (4-7), or -1 (unknown/ghost serial) / -2 (all 4 slots taken).
 int combustion_activate(uint32_t serial);
 
-// Forget a bound probe: frees its slot and clears the slot's cook config.
-// The serial reverts to needs-activation-on-next-sight; its W number stays
-// reserved to the serial (re-activating restores the same label).
+// Forget a bound probe: frees its slot, clears the slot's cook config, and
+// releases its W number (the next activation takes the lowest free label).
+// The serial reverts to needs-activation-on-next-sight.
 bool combustion_forget(uint32_t serial);
 
 // Enumerations for the LCD wireless screen (and anything else native).
 typedef struct {
     uint32_t serial;
     int slot;        // grill_state slot 4-7, or -1 for discovered entries
-    uint8_t wnum;    // 0 if never activated
+    uint8_t wnum;    // bound: the probe's W number; discovered: the W number
+                     // the next activation will assign (lowest free)
     float core_f;
     float ambient_f;
     int rssi;

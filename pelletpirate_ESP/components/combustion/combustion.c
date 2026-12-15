@@ -97,7 +97,6 @@ typedef struct {
     uint8_t  wnum;
 } comb_bind_t;
 static comb_bind_t s_bind[NUM_WIRELESS_PROBES];
-static uint8_t s_wnext = 1;           // next W number to mint
 
 static const char *mode_name(uint8_t m)
 {
@@ -247,9 +246,11 @@ static void host_task(void *param)
 }
 
 // --- Bindings persistence -------------------------------------------------
-// combw namespace: ser0..ser3 + wn0..wn3 (slot bindings), wnext (next W
-// number to mint), rXXXXXXXX (W-number reservation for forgotten serials —
-// re-activating a probe restores the label the user red-dotted it with).
+// combw namespace: ser0..ser3 + wn0..wn3 (slot bindings). W numbers are
+// DENSE over the currently configured set (user decision 2026-12-15,
+// supersedes the forget-keeps-the-label reservation design): activation
+// takes the lowest free W number, Forget releases it. First probe you add
+// is always W1.
 
 static void bind_save(void)
 {
@@ -262,7 +263,6 @@ static void bind_save(void)
         snprintf(k, sizeof(k), "wn%d", i);
         nvs_set_u8(h, k, s_bind[i].wnum);
     }
-    nvs_set_u8(h, "wnext", s_wnext);
     nvs_commit(h);
     nvs_close(h);
 }
@@ -278,34 +278,19 @@ static void bind_load(void)
         snprintf(k, sizeof(k), "wn%d", i);
         nvs_get_u8(h, k, &s_bind[i].wnum);
     }
-    nvs_get_u8(h, "wnext", &s_wnext);
-    if (s_wnext == 0) s_wnext = 1;
     nvs_close(h);
 }
 
-static uint8_t wnum_reserved(uint32_t serial)
+// Lowest W number not used by a current binding. Caller holds s_lock.
+static uint8_t lowest_free_wnum(void)
 {
-    char k[12];
-    snprintf(k, sizeof(k), "r%08" PRIX32, serial);
-    uint8_t wn = 0;
-    nvs_handle_t h;
-    if (nvs_open(NVS_NS, NVS_READONLY, &h) == ESP_OK) {
-        nvs_get_u8(h, k, &wn);
-        nvs_close(h);
+    for (uint8_t w = 1; w <= NUM_WIRELESS_PROBES; w++) {
+        bool used = false;
+        for (int i = 0; i < NUM_WIRELESS_PROBES; i++)
+            if (s_bind[i].serial != 0 && s_bind[i].wnum == w) used = true;
+        if (!used) return w;
     }
-    return wn;
-}
-
-static void wnum_reserve(uint32_t serial, uint8_t wnum)
-{
-    char k[12];
-    snprintf(k, sizeof(k), "r%08" PRIX32, serial);
-    nvs_handle_t h;
-    if (nvs_open(NVS_NS, NVS_READWRITE, &h) == ESP_OK) {
-        nvs_set_u8(h, k, wnum);
-        nvs_commit(h);
-        nvs_close(h);
-    }
+    return 0;   // all four in use (activate refuses before this matters)
 }
 
 int combustion_activate(uint32_t serial)
@@ -330,13 +315,11 @@ int combustion_activate(uint32_t serial)
         xSemaphoreGive(s_lock);
         return -2;                    // concurrent-active cap (4) reached
     }
-    uint8_t wn = wnum_reserved(serial);
-    if (wn == 0) wn = s_wnext++;
+    uint8_t wn = lowest_free_wnum();  // dense: first probe added = W1
     s_bind[slot].serial = serial;
     s_bind[slot].wnum = wn;
     xSemaphoreGive(s_lock);
 
-    wnum_reserve(serial, wn);
     bind_save();
 
     grill_state_lock();
@@ -604,7 +587,8 @@ int combustion_get_discovered(combustion_probe_info_t *out, int max)
         if (!admissible(e)) continue;                    // ghost filter
         if (bind_slot_of(e->serial) >= 0) continue;      // already active
         if ((now - e->last_seen_us) > DISCOVER_FRESH_SEC * 1000000LL) continue;
-        fill_info(&out[count], e, -1, wnum_reserved(e->serial), now);
+        // wnum = what the next tap WILL assign (lowest free, dense labels)
+        fill_info(&out[count], e, -1, lowest_free_wnum(), now);
         count++;
     }
     xSemaphoreGive(s_lock);
