@@ -329,4 +329,14 @@ bool grill_state_alarm_text(char *buf, int len);
  */
 void grill_state_alarm_ack(void);
 
+/**
+ * A changed goal is a new promise. Call after editing a probe's config
+ * (caller holds the lock): goal=true re-arms the goal alarm (target
+ * changed), action=true re-arms the action alarm (alarm temp/type
+ * changed). Clears the one-shot DONE state so the new threshold rings —
+ * cook 2's silent-200s bug: 155 wrap goals fired+acked = spent, then the
+ * retarget to 200 crossed in total darkness.
+ */
+void grill_state_probe_alarms_rearm(int idx, bool goal, bool action);
+
 #endif

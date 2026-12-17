@@ -153,11 +153,16 @@ static void load_probe_data(void) {
 static void save_probe(void) {
     grill_state_lock();
     probe_state_t *p = &grill_state_get()->probes[s_probe_idx];
+    bool tg_changed = (p->target_temp != s_work_target);
+    bool al_changed = (p->alarm_temp != s_work_alarm) ||
+                      (strcmp(p->alarm_type, s_work_alarm_type) != 0);
     p->target_temp = s_work_target;
     strncpy(p->food_type, s_work_food, sizeof(p->food_type));
     p->alarm_temp = s_work_alarm;
     strncpy(p->alarm_type, s_work_alarm_type, sizeof(p->alarm_type));
     p->enabled = (s_work_target > 0);
+    // Changed thresholds are new promises — spent one-shots re-arm
+    grill_state_probe_alarms_rearm(s_probe_idx, tg_changed, al_changed);
     grill_state_save_to_nvs();
     grill_state_unlock();
     char lbl[8];

@@ -493,6 +493,16 @@ int grill_state_alarm_class(void)
     return cls;
 }
 
+void grill_state_probe_alarms_rearm(int idx, bool goal, bool action)
+{
+    // Caller holds the lock. If the probe already sits past the NEW
+    // threshold, the alarm fires on the next alarms_update pass — that's
+    // correct: the goal IS reached.
+    if (idx < 0 || idx >= NUM_MEAT_PROBES) return;
+    if (goal) s_state.goal_alarm[idx] = ALARM_IDLE;
+    if (action) s_state.probe_alarm[idx] = ALARM_IDLE;
+}
+
 void grill_state_alarm_ack(void)
 {
     grill_state_lock();

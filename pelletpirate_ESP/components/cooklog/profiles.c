@@ -176,6 +176,8 @@ bool profiles_load(const char *fname)
         if (sscanf(line, "p%d=%d|%d|%63[^\n]", &idx, &tg, &am, rest) >= 3 &&
             idx >= 1 && idx <= NUM_MEAT_PROBES) {
             probe_state_t *p = &gs->probes[idx - 1];
+            // Loading a profile sets fresh promises — spent one-shots re-arm
+            grill_state_probe_alarms_rearm(idx - 1, true, true);
             // rest = "food|alarmtype" (either may be empty)
             char *bar = strchr(rest, '|');
             if (bar) {

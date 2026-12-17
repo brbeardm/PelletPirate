@@ -223,15 +223,20 @@ static esp_err_t probe_post_handler(httpd_req_t *req)
 
     grill_state_lock();
     probe_state_t *p = &grill_state_get()->probes[idx - 1];
+    bool tg_changed = ((float)t != p->target_temp);
     if (t == 0) {
         p->enabled = false;
         p->target_temp = 0;
         p->alarm_temp = 0;
         p->food_type[0] = '\0';
         p->alarm_type[0] = '\0';
+        grill_state_probe_alarms_rearm(idx - 1, true, true);
     } else {
         p->enabled = true;
         p->target_temp = (float)t;
+        // A changed goal is a new promise — the spent one-shot must ring
+        // again at the NEW threshold (cook 2's silent-200s bug)
+        if (tg_changed) grill_state_probe_alarms_rearm(idx - 1, true, false);
     }
     grill_state_save_to_nvs();
     grill_state_unlock();
@@ -278,12 +283,16 @@ static esp_err_t probe_config_post_handler(httpd_req_t *req)
 
     grill_state_lock();
     probe_state_t *p = &grill_state_get()->probes[idx - 1];
+    bool tg_changed = ((float)tg != p->target_temp);
+    bool al_changed = ((float)am != p->alarm_temp) ||
+                      (am != 0 && strcmp(p->alarm_type, f[4]) != 0);
     if (tg == 0) {
         p->enabled = false;
         p->target_temp = 0;
         p->alarm_temp = 0;
         p->food_type[0] = '\0';
         p->alarm_type[0] = '\0';
+        grill_state_probe_alarms_rearm(idx - 1, true, true);
     } else {
         p->enabled = true;
         p->target_temp = (float)tg;
@@ -295,6 +304,8 @@ static esp_err_t probe_config_post_handler(httpd_req_t *req)
             p->alarm_temp = (float)am;
             strlcpy(p->alarm_type, f[4], sizeof(p->alarm_type));
         }
+        // Changed thresholds are new promises — spent one-shots re-arm
+        grill_state_probe_alarms_rearm(idx - 1, tg_changed, al_changed);
     }
     grill_state_save_to_nvs();
     grill_state_unlock();
@@ -707,9 +718,10 @@ static void form_escape(char *dst, int len, const char *src)
 // 1 = high (breaks through quiet hours), 0 = normal. No sound param:
 // every message plays the sound the user picked in the Pushover app
 // (sender-specified sounds override app defaults, which read as broken).
-static void pushover_send(const char *msg, int pri)
+// Returns true only on a confirmed HTTP 200 — anything else is undelivered.
+static bool pushover_send_now(const char *msg, int pri)
 {
-    if (s_po_user[0] == '\0' || s_po_token[0] == '\0') return;
+    if (s_po_user[0] == '\0' || s_po_token[0] == '\0') return false;
 
     char esc[256];
     form_escape(esc, sizeof(esc), msg);
@@ -718,7 +730,7 @@ static void pushover_send(const char *msg, int pri)
                      "token=%s&user=%s&title=PelletPirate&message=%s&priority=%d%s",
                      s_po_token, s_po_user, esc, pri,
                      pri >= 2 ? "&retry=30&expire=3600" : "");
-    if (n <= 0 || n >= (int)sizeof(body)) return;
+    if (n <= 0 || n >= (int)sizeof(body)) return false;
 
     esp_http_client_config_t cfg = {
         .url = "https://api.pushover.net/1/messages.json",
@@ -727,30 +739,104 @@ static void pushover_send(const char *msg, int pri)
         .timeout_ms = 10000,
     };
     esp_http_client_handle_t cli = esp_http_client_init(&cfg);
-    if (!cli) return;
+    if (!cli) return false;
     esp_http_client_set_header(cli, "Content-Type",
                                "application/x-www-form-urlencoded");
     esp_http_client_set_post_field(cli, body, n);
     esp_err_t err = esp_http_client_perform(cli);
-    if (err == ESP_OK) {
-        ESP_LOGI(TAG, "pushover push (pri %d, HTTP %d): %s",
-                 pri, esp_http_client_get_status_code(cli), msg);
+    int status = (err == ESP_OK) ? esp_http_client_get_status_code(cli) : -1;
+    bool ok = (err == ESP_OK && status == 200);
+    if (ok) {
+        ESP_LOGI(TAG, "pushover push (pri %d): %s", pri, msg);
     } else {
-        ESP_LOGW(TAG, "pushover: %s", esp_err_to_name(err));
+        ESP_LOGW(TAG, "pushover FAILED (%s, HTTP %d): %s",
+                 esp_err_to_name(err), status, msg);
     }
     esp_http_client_cleanup(cli);
+    return ok;
+}
+
+// --- Push queue (cook-2 darkness fix, backlog item 12) ---
+// A push is a PROMISE, not an attempt: sends are queued and retried with
+// backoff, every outcome lands in the cook log ("the chef stepped out" must
+// never be undiagnosable again), and the queue waits out low internal heap
+// instead of burning a doomed TLS handshake on it (each handshake needs
+// real headroom; cook 2 bottomed at 23.1KB and late goals went dark).
+// Single-task discipline: enqueue + service run only in push_task.
+
+#define PUSHQ_LEN        6
+#define PUSHQ_MAX_TRIES  6
+#define PUSH_HEAP_FLOOR  30000                 // internal bytes before trying TLS
+#define PUSH_RETRY_US(tries) ((int64_t)(tries) * 20 * 1000000LL)
+
+static bool push_configured(void);             // defined below
+
+typedef struct {
+    char msg[128];
+    int pri;
+    int tries;
+} push_item_t;
+
+static push_item_t s_pushq[PUSHQ_LEN];
+static int s_pq_head = 0, s_pq_count = 0;
+static int64_t s_pq_next_try_us = 0;
+
+static void push_send(const char *msg, int pri)
+{
+    if (s_pq_count >= PUSHQ_LEN) {
+        // Drop the OLDEST — the newest alarm is the one that matters
+        cooklog_event("auto", "PUSH DROPPED (queue full): %.40s",
+                      s_pushq[s_pq_head].msg);
+        s_pq_head = (s_pq_head + 1) % PUSHQ_LEN;
+        s_pq_count--;
+    }
+    push_item_t *it = &s_pushq[(s_pq_head + s_pq_count) % PUSHQ_LEN];
+    strlcpy(it->msg, msg, sizeof(it->msg));
+    it->pri = pri;
+    it->tries = 0;
+    s_pq_count++;
+    s_pq_next_try_us = 0;   // fresh alarm: try on the next tick
+}
+
+static void push_queue_service(void)
+{
+    if (s_pq_count == 0 || !push_configured()) return;
+    int64_t now = esp_timer_get_time();
+    if (now < s_pq_next_try_us) return;
+
+    if (heap_caps_get_free_size(MALLOC_CAP_INTERNAL) < PUSH_HEAP_FLOOR) {
+        s_pq_next_try_us = now + 5 * 1000000LL;   // let the heap breathe
+        return;
+    }
+
+    push_item_t *it = &s_pushq[s_pq_head];
+    if (pushover_send_now(it->msg, it->pri)) {
+        cooklog_event("auto", "PUSH OK: %.40s", it->msg);
+        s_pq_head = (s_pq_head + 1) % PUSHQ_LEN;
+        s_pq_count--;
+        s_pq_next_try_us = now + 1500000LL;       // gentle pacing between sends
+        return;
+    }
+    it->tries++;
+    if (it->tries == 1) {
+        cooklog_event("auto", "PUSH FAIL (retrying): %.40s", it->msg);
+    }
+    if (it->tries >= PUSHQ_MAX_TRIES) {
+        cooklog_event("auto", "PUSH DROPPED after %d tries: %.40s",
+                      it->tries, it->msg);
+        s_pq_head = (s_pq_head + 1) % PUSHQ_LEN;
+        s_pq_count--;
+        s_pq_next_try_us = now + 2 * 1000000LL;
+    } else {
+        s_pq_next_try_us = now + PUSH_RETRY_US(it->tries);
+    }
 }
 #endif // CONFIG_IDF_TARGET_ESP32S3
 
-// Route an alarm to Pushover (the only push service since ntfy removal)
-static void push_send(const char *msg, int pri)
-{
-#if CONFIG_IDF_TARGET_ESP32S3
-    pushover_send(msg, pri);
-#else
-    (void)msg; (void)pri;   // no push service on non-S3 targets
+#if !CONFIG_IDF_TARGET_ESP32S3
+// No push service on non-S3 targets
+static void push_send(const char *msg, int pri) { (void)msg; (void)pri; }
 #endif
-}
 
 static bool push_configured(void)
 {
@@ -778,6 +864,9 @@ static void push_task(void *arg)
 
     while (1) {
         vTaskDelay(pdMS_TO_TICKS(1000));
+#if CONFIG_IDF_TARGET_ESP32S3
+        push_queue_service();   // retries/backoff run even between alarms
+#endif
         if (!push_configured()) continue;
 
         alarm_state_t probe[NUM_MEAT_PROBES], goal[NUM_MEAT_PROBES];
@@ -959,7 +1048,8 @@ static esp_err_t pushover_post_handler(httpd_req_t *req)
     // Priority 1 so the test behaves like a real alert: plays the user's
     // high-priority sound and breaks through quiet hours (a pri-0 test is
     // silently swallowed by DND/quiet hours and reads as "button broken").
-    if (s_po_user[0]) pushover_send("Test alert - you're connected!", 1);
+    // Direct send (not queued): the user is watching for the result NOW.
+    if (s_po_user[0]) pushover_send_now("Test alert - you're connected!", 1);
     return pushover_get_handler(req);
 }
 #endif // CONFIG_IDF_TARGET_ESP32S3
