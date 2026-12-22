@@ -158,6 +158,9 @@ static int build_status_json(char *buf, int len)
 static esp_err_t root_get_handler(httpd_req_t *req)
 {
     httpd_resp_set_type(req, "text/html");
+    // The page ships inside the firmware: after an OTA a cached copy is a
+    // stale UI talking to new endpoints — never let the browser keep one
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
     return httpd_resp_send(req, (const char *)index_html_start,
                            index_html_end - index_html_start);
 }

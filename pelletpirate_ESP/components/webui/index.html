@@ -161,16 +161,17 @@ nav a.on{color:#FF6B35;font-weight:700;background:#1a1208}
 <div id="pglist" style="margin:6px 0"></div>
 <div id="pgeditor" style="display:none;margin:8px auto;max-width:460px">
   <input id="pgename" type="text" autocomplete="off" autocapitalize="off" placeholder="name (letters, -, _)"
+    onchange="pgDirty=true;pgBToText()"
     style="background:#111;color:#eee;border:2px solid #555;border-radius:8px;font-size:.9rem;padding:8px;width:200px;margin-bottom:6px">
   <div id="pgbuild" style="text-align:left"></div>
   <div style="margin:8px 0"><button class="sm" style="border-color:#00D4AA;color:#00D4AA" onclick="pgBAdd()">+ ADD STEP</button></div>
-  <textarea id="pgetext" rows="7" spellcheck="false" onchange="pgBFromText(this.value);pgBRender()"
+  <textarea id="pgetext" rows="7" spellcheck="false" onchange="pgDirty=true;pgBFromText(this.value);pgBRender()"
     style="background:#111;color:#eee;border:2px solid #555;border-radius:8px;font-size:.8rem;font-family:monospace;padding:8px;width:95%"></textarea>
   <div style="color:#555;font-size:.7rem;margin:4px 0">builder writes the text above (same file) &middot; modes: supersmoke smoke cook keepwarm task shutdown &middot; exits: temp time temp|time end (+task = ring the chore and hold for the done-press)</div>
   <div class="ebtns" style="margin-top:8px">
     <button class="sm" style="min-width:100px" onclick="pgSave()">SAVE</button>
     <button class="sm" id="pgdelbtn" style="min-width:90px;color:#FF5555;border-color:#FF5555" onclick="pgEditorDel()">DELETE</button>
-    <button class="sm" style="min-width:80px" onclick="document.getElementById('pgeditor').style.display='none'">CLOSE</button>
+    <button class="sm" style="min-width:80px" onclick="pgCloseEditor()">CLOSE</button>
   </div>
   <div id="pgemsg" style="color:#FF4444;font-size:.8rem;min-height:1.1em"></div>
 </div>
@@ -383,7 +384,34 @@ function showTab(t){
   }
   if (t === 'graphs') loadGraph();   // fresh draw on entry (30s timer covers the rest)
 }
-window.addEventListener('hashchange', function(){ showTab(location.hash.slice(1)); });
+// Tab navigation respects an open program editor: dirty edits get a
+// leave/stay confirm; leaving (or a clean editor) collapses it like CANCEL
+var suppressHash = false;
+window.addEventListener('hashchange', function(){
+  if (suppressHash) { suppressHash = false; return; }
+  var t = location.hash.slice(1) || 'cook';
+  var ed = document.getElementById('pgeditor');
+  if (ed && ed.style.display === 'block' && t !== 'programs') {
+    if (pgDirty) {
+      showConfirm('Leave the program editor?', 'Unsaved edits will be lost', 'LEAVE', true)
+        .then(function(ok){
+          if (ok) { pgCloseEditor(); showTab(t); }
+          else { suppressHash = true; location.hash = 'programs'; }
+        });
+      return;
+    }
+    pgCloseEditor();
+  }
+  showTab(t);
+});
+// Full page reload/close with unsaved program edits: browser-native prompt
+window.addEventListener('beforeunload', function(e){
+  var ed = document.getElementById('pgeditor');
+  if (pgDirty && ed && ed.style.display === 'block') {
+    e.preventDefault();
+    e.returnValue = '';
+  }
+});
 
 // In-page confirm modal (replaces window.confirm) — resolves true/false
 var mResolve = null;
@@ -1149,16 +1177,21 @@ async function pgStop(){
 async function pgResume(){
   try{ await fetch('/api/prog-resume', { method:'POST' }); poll(); }catch(e){}
 }
-var pgCurName = '', pgCurFac = false;
+var pgCurName = '', pgCurFac = false, pgDirty = false;
+function pgCloseEditor(){
+  document.getElementById('pgeditor').style.display = 'none';
+  pgDirty = false;
+}
 async function pgEdit(nm, fac){
   var ed = document.getElementById('pgeditor');
   pgCurName = nm || '';
   pgCurFac = !!fac;
+  pgDirty = false;
   // The editor shows the program AS IT IS — no presumptive _2 copies.
-  // Factory templates can't be overwritten (engine refuses) or deleted;
-  // renaming one and saving makes it yours.
+  // Factory templates can't be overwritten or deleted; renaming one and
+  // saving makes it yours (the DELETE button only exists on your programs).
   document.getElementById('pgemsg').textContent =
-    fac ? 'Factory template — rename it to save your own copy' : '';
+    fac ? 'Built-in template: edit freely, then change the NAME to save your own copy' : '';
   document.getElementById('pgdelbtn').style.display = (nm && !fac) ? '' : 'none';
   if (nm) {
     try{
@@ -1180,7 +1213,7 @@ async function pgEditorDel(){
   try{
     var r = await fetch('/api/prog-put', { method:'POST', body: pgCurName + '\n' });
     if (!r.ok) { document.getElementById('pgemsg').textContent = await r.text(); return; }
-    document.getElementById('pgeditor').style.display = 'none';
+    pgCloseEditor();
     pgList();
   }catch(e){}
 }
@@ -1236,6 +1269,7 @@ function pgBToText(){
   document.getElementById('pgetext').value = t;
 }
 function pgBSet(i, f, v){
+  pgDirty = true;
   var s = pgB[i];
   if (f === 'tg' || f === 'v1' || f === 'v2') s[f] = parseInt(v,10)||0;
   else s[f] = v;
@@ -1247,9 +1281,9 @@ function pgBSet(i, f, v){
   pgBToText();
   pgBRender();
 }
-function pgBAdd(){ pgB.push({ m:'cook', tg:225, ex:'temp', task:false, v1:160, v2:0, note:'' }); pgBToText(); pgBRender(); }
-function pgBDel(i){ pgB.splice(i,1); pgBToText(); pgBRender(); }
-function pgBUp(i){ if (i>0){ var s=pgB.splice(i,1)[0]; pgB.splice(i-1,0,s); pgBToText(); pgBRender(); } }
+function pgBAdd(){ pgDirty = true; pgB.push({ m:'cook', tg:225, ex:'temp', task:false, v1:160, v2:0, note:'' }); pgBToText(); pgBRender(); }
+function pgBDel(i){ pgDirty = true; pgB.splice(i,1); pgBToText(); pgBRender(); }
+function pgBUp(i){ if (i>0){ pgDirty = true; var s=pgB.splice(i,1)[0]; pgB.splice(i-1,0,s); pgBToText(); pgBRender(); } }
 function pgBRender(){
   var html = '';
   var inp = 'background:#111;color:#eee;border:1px solid #555;border-radius:6px;padding:5px;font-size:.78rem';
@@ -1300,10 +1334,20 @@ async function pgSave(){
   var nm = document.getElementById('pgename').value.trim();
   var tx = document.getElementById('pgetext').value;
   var m = document.getElementById('pgemsg');
+  if (!nm) { m.textContent = 'Give it a name first'; return; }
+  if (pgCurFac && nm === pgCurName) {
+    m.textContent = 'This is a built-in template — change the NAME to save it as your own';
+    return;
+  }
   try{
     var r = await fetch('/api/prog-put', { method:'POST', body: nm + '\n' + tx });
-    if (r.ok) { m.textContent = ''; document.getElementById('pgeditor').style.display = 'none'; pgList(); }
-    else m.textContent = await r.text();
+    if (r.ok) { m.textContent = ''; pgCloseEditor(); pgList(); }
+    else {
+      var err = await r.text();
+      m.textContent = (err.indexOf('factory') >= 0)
+        ? 'That name belongs to a built-in template — pick another'
+        : err;
+    }
   }catch(e){ m.textContent = 'save failed'; }
 }
 
