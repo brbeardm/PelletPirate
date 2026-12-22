@@ -7,4 +7,4 @@ include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 # renders it, so the on-screen version and the flashed binary never disagree.
 # Scheme (user-decided 2026-12-12): MAJOR = PCB board revision (5 = V5),
 # MINOR.PATCH = firmware/feature/UI enhancements.
-project(pelletpirate VERSION 5.5.3)
+project(pelletpirate VERSION 5.5.4)

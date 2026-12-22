@@ -900,6 +900,7 @@ static void push_task(void *arg)
         sensor_a = gs->sensor_alarm;
         pellet_a = gs->pellet_alarm;
         prog_a = gs->prog_alarm;
+        bool prog_green = gs->prog_alarm_green;
         pidsrc_a = gs->pidsrc_alarm;
         gmode_a = gs->mode;
         strlcpy(progtxt, gs->prog_alarm_text, sizeof(progtxt));
@@ -967,9 +968,21 @@ static void push_task(void *arg)
             push_send("PID source lost - fell back to Grill RTD, cook continues", 2);
         }
         pv_pidsrc = pidsrc_a;
+        // Program tasks ring once, then gently RE-RING every 5 minutes
+        // until the done-press (user-tuned 12-22: a hot smoker doesn't wait
+        // 15). Only red task/hold alarms nag — green completions are news,
+        // not chores. The pit holds safely at the step the whole time.
+        #define TASK_RERING_US (5LL * 60 * 1000000)
+        static int64_t s_prog_ring_us = 0;
         if (prog_a == ALARM_ACTIVE && pv_prog != ALARM_ACTIVE) {
-            snprintf(msg, sizeof(msg), "%.47s", progtxt);   // gates + completions
+            snprintf(msg, sizeof(msg), "%.47s", progtxt);   // tasks + completions
             push_send(msg, 1);
+            s_prog_ring_us = esp_timer_get_time();
+        } else if (prog_a == ALARM_ACTIVE && !prog_green &&
+                   esp_timer_get_time() - s_prog_ring_us >= TASK_RERING_US) {
+            snprintf(msg, sizeof(msg), "REMINDER: %.47s", progtxt);
+            push_send(msg, 1);
+            s_prog_ring_us = esp_timer_get_time();
         }
 #if CONFIG_PELLETPIRATE_BOARD_V5
         // Hopper gauge ladder: push on tier WORSENING, during a cook only
