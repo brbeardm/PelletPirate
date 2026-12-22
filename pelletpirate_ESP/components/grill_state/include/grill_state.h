@@ -206,6 +206,20 @@ void grill_state_unlock(void);
 const char *grill_mode_name(grill_mode_t mode);
 
 /**
+ * Per-mode targets (cook 2 finding: Smoke inherited the 250 cook target it
+ * physically can't reach and rang the drop alarm all afternoon). The grill
+ * has TWO remembered targets — cook (Cook/Keep Warm/etc.) and smoke
+ * (Smoke + Super Smoke, default 170, NVS) — and grill_target always holds
+ * the ACTIVE one, so PID, alarms, UIs and CSV need no changes. Setting the
+ * mode through these functions swaps domains at the boundary; editing the
+ * target while in a smoke mode edits (and persists) the smoke target.
+ * A caller that needs an explicit per-step target (cookprog, resume) sets
+ * grill_target AFTER the mode call — explicit always wins.
+ */
+void grill_state_apply_mode(grill_mode_t m);          // takes the lock
+void grill_state_apply_mode_locked(grill_mode_t m);   // caller holds the lock
+
+/**
  * Record current probe temps into rolling history.
  * Call this every TEMP_HISTORY_INTERVAL_SEC. Caller must hold the lock.
  */

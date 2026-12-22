@@ -31,6 +31,8 @@
 
 #include "actuator.h"
 
+#include <math.h>
+
 extern "C" {
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -95,10 +97,26 @@ static const double STARVE_CONFIRM_SEC = 90;  // signature must persist this lon
 static const double STARVE_RISE_F = 2.0;      // 30s rise that counts as recovery
 // Bounded-P hybrid smoke: keep the feast/famine smolder engine but nudge
 // the famine length so temp stays near the target band. Target acts as a
-// band center, NOT a setpoint (set it low, ~170, for classic smoke temps).
+// band center, NOT a setpoint (per-mode targets default it to 170).
+// Cook 2 (2026-12-16) exposed two failures, fixed here:
+//  - a target change started from the OLD target's offset (worst case
+//    exactly wrong: rich from a 250 standoff when dropping to 170 ->
+//    stored embers overshot to 224) -> offset re-seeds on target change,
+//    and adaptation runs 2x faster while far out of band
+//  - at max richness the smolder tops out near 20% duty, which cannot
+//    hold a loaded winter pit: it pinned at 138F, 32F under target ->
+//    the ASSIST floor: pinned rich AND >25F low for 2 min = feed at 50%
+//    duty (15s/15s) until within 10F, then hand back to the smolder.
+//    Smoke degrades gracefully instead of losing the fire's authority.
 static const int SMOKE_P_MIN = 1, SMOKE_P_MAX = 6;
 static const double SMOKE_BAND_F = 15.0;      // deadband around target
 static const double SMOKE_ADJ_SEC = 90.0;     // one P step per this interval
+static const double SMOKE_ADJ_FAST_SEC = 45.0;   // when > 2x band out
+static const double SMOKE_ASSIST_BELOW_F = 25.0; // this far under target...
+static const double SMOKE_ASSIST_CONFIRM_SEC = 120; // ...this long, pinned rich
+static const double SMOKE_ASSIST_EXIT_F = 10.0;  // assist ends this close
+static const double SMOKE_ASSIST_CYCLE_SEC = 30.0;
+static const double SMOKE_ASSIST_DUTY = 0.5;
 
 // Anti-surge stagger on cold start (leaving OFF): fan first, then auger,
 // then igniter. Motor inrush lasts ~0.5-1s, so 2s stages let each load's
@@ -148,6 +166,9 @@ static double s_starve_last_sample = 0;
 // Bounded-P smoke state
 static int s_smoke_p_offset = 0;
 static double s_smoke_last_adj = 0;
+static int s_smoke_prev_tgt = -1;        // re-seed on target change
+static double s_smoke_low_since = 0;     // pinned-rich-and-cold clock
+static bool s_smoke_assist = false;      // authority floor engaged
 
 // Physical pin states, for transition-only logging
 static bool s_pin_fan = false, s_pin_aug = false, s_pin_ign = false;
@@ -222,6 +243,7 @@ static void actuator_task(void *arg)
             s_lid_check_time = 0; s_tending_until = 0;   // fresh lid-open tracking
             s_starve_count = 0; s_starve_idx = 0;   // fresh starvation window
             s_smoke_p_offset = 0; s_smoke_last_adj = now;
+            s_smoke_prev_tgt = -1; s_smoke_low_since = 0; s_smoke_assist = false;
             if (mode == GRILL_MODE_COOK || mode == GRILL_MODE_KEEP_WARM) {
                 s_pid->setTarget(target, 0);  // reset integrator (Photon SetMode=Hold)
                 s_u = U_MIN;                  // start at maintenance level
@@ -338,7 +360,21 @@ static void actuator_task(void *arg)
             // drifts outside target±band. Base P preserves each mode's
             // character; offset is bounded so it stays a smoke mode.
             int base = (mode == GRILL_MODE_SMOKE) ? P_SETTING_SMOKE : P_SETTING_SUPER;
-            if (temp > 0 && target > 0 && (now - s_smoke_last_adj) >= SMOKE_ADJ_SEC) {
+
+            // A new target is a new problem: start from neutral, not from
+            // wherever the old target drove the offset
+            if (target != s_smoke_prev_tgt) {
+                s_smoke_prev_tgt = target;
+                s_smoke_p_offset = 0;
+                s_smoke_last_adj = now;
+                s_smoke_low_since = 0;
+                s_smoke_assist = false;
+            }
+
+            double adj_sec = (temp > 0 && target > 0 &&
+                              fabs(temp - (double)target) > 2.0 * SMOKE_BAND_F)
+                                 ? SMOKE_ADJ_FAST_SEC : SMOKE_ADJ_SEC;
+            if (temp > 0 && target > 0 && (now - s_smoke_last_adj) >= adj_sec) {
                 s_smoke_last_adj = now;
                 if (temp < target - SMOKE_BAND_F && base + s_smoke_p_offset > SMOKE_P_MIN) {
                     s_smoke_p_offset--;   // too cold: shorter famine, more fuel
@@ -349,9 +385,36 @@ static void actuator_task(void *arg)
             int p = base + s_smoke_p_offset;
             if (p < SMOKE_P_MIN) p = SMOKE_P_MIN;
             if (p > SMOKE_P_MAX) p = SMOKE_P_MAX;
-            double off = 45.0 + p * 10.0;
-            double cyc = SMOKE_ON_SEC + off;
-            aug = burst_cycle(&s_auger, now, cyc, SMOKE_ON_SEC / cyc);
+
+            // Authority floor: pinned at the richest famine and still deep
+            // below target for 2 min straight means the smolder is out of
+            // fuel-rate authority — feed harder until back within reach
+            bool pinned_cold = (p == SMOKE_P_MIN && temp > 0 && target > 0 &&
+                                temp < (double)target - SMOKE_ASSIST_BELOW_F);
+            if (!s_smoke_assist) {
+                if (!pinned_cold) s_smoke_low_since = 0;
+                else if (s_smoke_low_since == 0) s_smoke_low_since = now;
+                else if (now - s_smoke_low_since >= SMOKE_ASSIST_CONFIRM_SEC) {
+                    s_smoke_assist = true;
+                    ESP_LOGW(TAG, "smoke ASSIST on: %.0fF vs target %d — smolder out of authority",
+                             temp, target);
+                    cooklog_event("auto", "SMOKE ASSIST on (%.0fF, target %d)", temp, target);
+                }
+            } else if (temp >= (double)target - SMOKE_ASSIST_EXIT_F) {
+                s_smoke_assist = false;
+                s_smoke_low_since = 0;
+                ESP_LOGI(TAG, "smoke ASSIST off: %.0fF — smolder resumes", temp);
+                cooklog_event("auto", "SMOKE ASSIST off (%.0fF)", temp);
+            }
+
+            if (s_smoke_assist) {
+                aug = burst_cycle(&s_auger, now, SMOKE_ASSIST_CYCLE_SEC,
+                                  SMOKE_ASSIST_DUTY);
+            } else {
+                double off = 45.0 + p * 10.0;
+                double cyc = SMOKE_ON_SEC + off;
+                aug = burst_cycle(&s_auger, now, cyc, SMOKE_ON_SEC / cyc);
+            }
             ign = (rtd > 0 && rtd < IGNITE_DISABLE_TEMP);  // cold-smoke flame assist
             fan = true;
             break;
@@ -545,7 +608,7 @@ static void actuator_task(void *arg)
         if (ign) gs->igniter_runtime_sec += 1.0f;
         if (aug) gs->auger_runtime_sec += 1.0f;
         if (fan && !fan_was_on) gs->fan_cycles++;
-        if (new_mode != mode) gs->mode = new_mode;
+        if (new_mode != mode) grill_state_apply_mode_locked(new_mode);
         if (fault_shutdown) gs->sensor_alarm = ALARM_ACTIVE;  // banner + web alarm
         gs->tend_until_sec = (uint32_t)s_tending_until;       // drop/starve alarm gate
         grill_state_unlock();

@@ -4,6 +4,7 @@
 
 #include "cookprog.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <dirent.h>
 #include <unistd.h>
@@ -24,14 +25,19 @@ static const char *TAG = "cookprog";
 #define NVS_NS         "pelletpirate"
 #define PROG_FILE_MAX  1024
 
-typedef enum { STEP_SUPERSMOKE, STEP_SMOKE, STEP_COOK, STEP_KEEPWARM, STEP_GATE } step_mode_t;
-typedef enum { EXIT_TEMP, EXIT_TIME, EXIT_ACK, EXIT_END } step_exit_t;
+typedef enum { STEP_SUPERSMOKE, STEP_SMOKE, STEP_COOK, STEP_KEEPWARM,
+               STEP_GATE, STEP_SHUTDOWN } step_mode_t;
+typedef enum { EXIT_TEMP, EXIT_TIME, EXIT_ACK, EXIT_END,
+               EXIT_TEMP_OR_TIME } step_exit_t;
 
 typedef struct {
     step_mode_t mode;
     int target;             // pit target for cook/keepwarm; band center for smoke
     step_exit_t exit;
     int value;              // temp F or minutes
+    int value2;             // temp|time exits: the minutes bound (whichever
+                            // first — the cold-weather escape hatch for a
+                            // smoke phase that never reaches temp)
     char note[32];
 } prog_step_t;
 
@@ -68,6 +74,14 @@ static const factory_t s_factory[] = {
       "step=cook,375,temp,165,\n"
       // Deliberately NO KeepWarm hold: holding steams the skin soft.
       "step=cook,375,end,0,CHICKEN DONE - PULL NOW\n" },
+    // Exercises the 12-22 engine additions: an OR exit (smoke until the
+    // meat hits 125 OR 4 hours pass, whichever first) and a SHUTDOWN
+    // terminal step (burn-off starts itself — "at 200, shut it down").
+    { "Smoke_Then_Cook",
+      "ver=1\nname=Smoke_Then_Cook\n"
+      "step=smoke,170,temp|time,125|240,SMOKE PHASE\n"
+      "step=cook,225,temp,203,RIDE TO DONE\n"
+      "step=shutdown,0,end,0,DONE - burn-off started\n" },
 };
 #define FACTORY_COUNT (sizeof(s_factory) / sizeof(s_factory[0]))
 
@@ -95,6 +109,7 @@ static const char *step_mode_tok(step_mode_t m)
     case STEP_SMOKE:      return "smoke";
     case STEP_COOK:       return "cook";
     case STEP_KEEPWARM:   return "keepwarm";
+    case STEP_SHUTDOWN:   return "shutdown";
     default:              return "gate";
     }
 }
@@ -105,6 +120,7 @@ static grill_mode_t step_grill_mode(step_mode_t m)
     case STEP_SUPERSMOKE: return GRILL_MODE_SUPER_SMOKE;
     case STEP_SMOKE:      return GRILL_MODE_SMOKE;
     case STEP_KEEPWARM:   return GRILL_MODE_KEEP_WARM;
+    case STEP_SHUTDOWN:   return GRILL_MODE_SHUTDOWN;
     default:              return GRILL_MODE_COOK;
     }
 }
@@ -113,30 +129,44 @@ static grill_mode_t step_grill_mode(step_mode_t m)
 
 static bool parse_step(const char *line, prog_step_t *st)
 {
-    char mode[16] = "", exi[8] = "", note[32] = "";
-    int target = 0, value = 0;
+    char mode[16] = "", exi[12] = "", val[16] = "", note[32] = "";
+    int target = 0;
     // step=<mode>,<target>,<exit>,<value>,<note...>
-    int n = sscanf(line, "%15[^,],%d,%7[^,],%d,%31[^\n\r]", mode, &target, exi, &value, note);
+    // value is parsed as text so OR exits can carry both bounds: "125|240"
+    int n = sscanf(line, "%15[^,],%d,%11[^,],%15[^,],%31[^\n\r]",
+                   mode, &target, exi, val, note);
     if (n < 4) return false;
     if      (strcmp(mode, "supersmoke") == 0) st->mode = STEP_SUPERSMOKE;
     else if (strcmp(mode, "smoke") == 0)      st->mode = STEP_SMOKE;
     else if (strcmp(mode, "cook") == 0)       st->mode = STEP_COOK;
     else if (strcmp(mode, "keepwarm") == 0)   st->mode = STEP_KEEPWARM;
     else if (strcmp(mode, "gate") == 0)       st->mode = STEP_GATE;
+    else if (strcmp(mode, "shutdown") == 0)   st->mode = STEP_SHUTDOWN;
     else return false;
-    if      (strcmp(exi, "temp") == 0) st->exit = EXIT_TEMP;
-    else if (strcmp(exi, "time") == 0) st->exit = EXIT_TIME;
-    else if (strcmp(exi, "ack") == 0)  st->exit = EXIT_ACK;
-    else if (strcmp(exi, "end") == 0)  st->exit = EXIT_END;
+    if      (strcmp(exi, "temp") == 0)      st->exit = EXIT_TEMP;
+    else if (strcmp(exi, "time") == 0)      st->exit = EXIT_TIME;
+    else if (strcmp(exi, "ack") == 0)       st->exit = EXIT_ACK;
+    else if (strcmp(exi, "end") == 0)       st->exit = EXIT_END;
+    else if (strcmp(exi, "temp|time") == 0) st->exit = EXIT_TEMP_OR_TIME;
     else return false;
     if (target < 0 || target > TARGET_TEMP_MAX) return false;
-    if (st->exit == EXIT_TEMP && (value < 50 || value > 400)) return false;
-    if (st->exit == EXIT_TIME && (value < 1 || value > 24 * 60)) return false;
+    st->value = 0;
+    st->value2 = 0;
+    if (st->exit == EXIT_TEMP_OR_TIME) {
+        if (sscanf(val, "%d|%d", &st->value, &st->value2) != 2) return false;
+        if (st->value < 50 || st->value > 400) return false;
+        if (st->value2 < 1 || st->value2 > 24 * 60) return false;
+    } else {
+        st->value = atoi(val);
+        if (st->exit == EXIT_TEMP && (st->value < 50 || st->value > 400)) return false;
+        if (st->exit == EXIT_TIME && (st->value < 1 || st->value > 24 * 60)) return false;
+    }
     st->target = target;
-    st->value = value;
     strlcpy(st->note, note, sizeof(st->note));
     // Gates must wait on ack, and only gates may
     if ((st->mode == STEP_GATE) != (st->exit == EXIT_ACK)) return false;
+    // A shutdown step is terminal by definition
+    if (st->mode == STEP_SHUTDOWN && st->exit != EXIT_END) return false;
     return true;
 }
 
@@ -284,7 +314,9 @@ static void command_pit(grill_mode_t mode, int target)
 {
     grill_state_lock();
     grill_state_t *gs = grill_state_get();
-    gs->mode = mode;
+    // apply_mode swaps the per-mode default in; the step's explicit target
+    // (set AFTER) always wins
+    grill_state_apply_mode_locked(mode);
     if (target > 0) gs->grill_target = target;
     grill_state_unlock();
     s_cmd_mode = mode;
@@ -302,6 +334,23 @@ static void enter_step(void)
         set_prog_alarm(st->note[0] ? st->note : "PROFILE GATE - ack to continue", false);
         cooklog_event("auto", "PROFILE %s step %d/%d GATE: %s",
                       s_name, s_idx + 1, s_count, st->note);
+        return;
+    }
+
+    if (st->mode == STEP_SHUTDOWN) {
+        // Terminal: the program retires itself as COMPLETED, then starts
+        // the burn-off ("at 203 → shut it down" — the chef may be asleep).
+        // Bookkeeping first so the engine tick can't read its own shutdown
+        // as a user interruption; green alarm set after stop (stop clears).
+        cooklog_event("auto", "PROFILE %s step %d/%d: SHUTDOWN - %s",
+                      s_name, s_idx + 1, s_count, st->note);
+        s_running = false;
+        s_paused = false;
+        s_igniting = false;
+        persist_run_state();
+        command_pit(GRILL_MODE_SHUTDOWN, 0);
+        set_prog_alarm(st->note[0] ? st->note
+                                   : "PROFILE COMPLETE - burn-off started", true);
         return;
     }
 
@@ -411,6 +460,13 @@ static void engine_task(void *arg)
             break;
         case EXIT_TIME:
             if (now_s() - s_step_start >= (double)st->value * 60.0) advance_step();
+            break;
+        case EXIT_TEMP_OR_TIME:
+            // Whichever first. The time bound also means a driver-probe
+            // fault can't strand this step (no fault-hold for OR exits).
+            if ((drv_temp > 0 && drv_temp >= (float)st->value) ||
+                now_s() - s_step_start >= (double)st->value2 * 60.0)
+                advance_step();
             break;
         case EXIT_ACK:
             if (pa == ALARM_ACKED || pa == ALARM_IDLE) {
@@ -529,10 +585,18 @@ void cookprog_get_status(cookprog_status_t *out)
         out->step_count = s_count;
         out->driver = s_driver;
         prog_step_t *st = &s_steps[s_idx];
+        char dlbl[8];
+        grill_state_probe_label(s_driver, dlbl, sizeof(dlbl));
         switch (st->exit) {
         case EXIT_TEMP:
-            snprintf(out->step_text, sizeof(out->step_text), "%s %d until P%d >= %d",
-                     step_mode_tok(st->mode), st->target, s_driver + 1, st->value);
+            snprintf(out->step_text, sizeof(out->step_text), "%s %d until %s >= %d",
+                     step_mode_tok(st->mode), st->target, dlbl, st->value);
+            break;
+        case EXIT_TEMP_OR_TIME:
+            snprintf(out->step_text, sizeof(out->step_text),
+                     "%s %d until %s >= %d or %d min",
+                     step_mode_tok(st->mode), st->target, dlbl, st->value,
+                     st->value2);
             break;
         case EXIT_TIME:
             snprintf(out->step_text, sizeof(out->step_text), "%s %d for %d min",

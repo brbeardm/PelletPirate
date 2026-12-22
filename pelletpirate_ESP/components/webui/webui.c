@@ -366,7 +366,7 @@ static esp_err_t mode_post_handler(httpd_req_t *req)
     }
 
     if (ok) {
-        gs->mode = want;
+        grill_state_apply_mode_locked(want);   // swaps cook/smoke targets
         if (want == GRILL_MODE_OFF) {
             gs->fan_on = false;
             gs->auger_on = false;

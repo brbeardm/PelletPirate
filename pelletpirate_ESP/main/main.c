@@ -198,8 +198,8 @@ static void resume_task(void *arg)
         cooklog_mark_resume();   // continue the interrupted cook's CSV
         grill_state_lock();
         grill_state_t *gs = grill_state_get();
-        gs->mode = m;
-        gs->grill_target = target;
+        grill_state_apply_mode_locked(m);
+        gs->grill_target = target;    // saved active target wins the swap
         gs->cook_start_wall = wall;   // ET/display keep the original start
         grill_state_unlock();
         cooklog_event("auto", "RESUME %s after power loss (%.0fF)",

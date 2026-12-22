@@ -52,9 +52,7 @@ static void go_main(lv_event_t *e)
 static void do_save(lv_event_t *e)
 {
     ESP_LOGI(TAG, "Setting cook mode to %s", grill_mode_name(s_selected_mode));
-    grill_state_lock();
-    grill_state_get()->mode = s_selected_mode;
-    grill_state_unlock();
+    grill_state_apply_mode(s_selected_mode);   // swaps cook/smoke targets
     cooklog_event("lcd", "MODE %s", grill_mode_name(s_selected_mode));
     go_main(e);
 }

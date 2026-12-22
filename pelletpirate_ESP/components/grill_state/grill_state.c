@@ -88,6 +88,42 @@ const char *grill_mode_name(grill_mode_t mode)
     return "Unknown";
 }
 
+// --- Per-mode targets ------------------------------------------------------
+// grill_target always holds the ACTIVE domain's value; these shadow the
+// inactive one. Defaults: smoke 170 (inside the smolder engine's physics
+// envelope — it cannot hold a loaded winter pit much above that).
+
+#define SMOKE_TARGET_DEFAULT 170
+
+static int s_smoke_target = SMOKE_TARGET_DEFAULT;
+static int s_cook_target_shadow = 225;   // cook-domain value while in smoke
+
+static bool mode_in_smoke_domain(grill_mode_t m)
+{
+    return m == GRILL_MODE_SMOKE || m == GRILL_MODE_SUPER_SMOKE;
+}
+
+void grill_state_apply_mode_locked(grill_mode_t m)
+{
+    bool was = mode_in_smoke_domain(s_state.mode);
+    bool is  = mode_in_smoke_domain(m);
+    if (!was && is) {
+        s_cook_target_shadow = s_state.grill_target;
+        s_state.grill_target = s_smoke_target;
+    } else if (was && !is) {
+        s_smoke_target = s_state.grill_target;   // smoke edits stick
+        s_state.grill_target = s_cook_target_shadow;
+    }
+    s_state.mode = m;
+}
+
+void grill_state_apply_mode(grill_mode_t m)
+{
+    grill_state_lock();
+    grill_state_apply_mode_locked(m);
+    grill_state_unlock();
+}
+
 void grill_state_cook_started(void)
 {
     // Caller must hold the lock. Marks the cook start and resets per-cook
@@ -543,7 +579,13 @@ esp_err_t grill_state_save_to_nvs(void)
         if (e_ != ESP_OK && worst == ESP_OK) worst = e_; \
     } while (0)
 
-    NVS_CHECK(nvs_set_i32(handle, "grill_target", s_state.grill_target));
+    // Persist by DOMAIN, not by what's active: saving while in a smoke mode
+    // must not overwrite the stored cook target with 170 (and vice versa)
+    bool in_smoke = mode_in_smoke_domain(s_state.mode);
+    NVS_CHECK(nvs_set_i32(handle, "grill_target",
+                          in_smoke ? s_cook_target_shadow : s_state.grill_target));
+    NVS_CHECK(nvs_set_i32(handle, "smoke_tgt",
+                          in_smoke ? s_state.grill_target : s_smoke_target));
 
     for (int i = 0; i < NUM_MEAT_PROBES; i++) {
         char key[16];
@@ -598,10 +640,15 @@ void grill_state_load_from_nvs(void)
         return;
     }
 
-    // Load grill target
+    // Load grill target (cook domain) + the smoke-domain target
     int32_t target = 225;
     nvs_get_i32(handle, "grill_target", &target);
     s_state.grill_target = (int)target;
+    s_cook_target_shadow = (int)target;   // sane fallback for domain swaps
+    int32_t stgt = SMOKE_TARGET_DEFAULT;
+    nvs_get_i32(handle, "smoke_tgt", &stgt);
+    if (stgt >= TARGET_TEMP_MIN && stgt <= TARGET_TEMP_MAX)
+        s_smoke_target = (int)stgt;
 
     // Load each probe
     for (int i = 0; i < NUM_MEAT_PROBES; i++) {
