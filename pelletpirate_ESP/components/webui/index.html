@@ -1117,7 +1117,10 @@ async function pgList(){
         (fac ? ';border-color:#FF6B35' : '') + '" onclick="pgRun(\'' + nm + '\')">' +
         (fac ? '&#9733; ' : '') + nm + '</button> ' +
         '<button class="sm" style="min-width:52px" onclick="pgEdit(\'' + nm + '\',' + fac + ')">' +
-        (fac ? 'VIEW' : 'EDIT') + '</button></div>';
+        (fac ? 'VIEW' : 'EDIT') + '</button>' +
+        (fac ? '' : ' <button class="sm" style="min-width:34px;color:#FF5555;border-color:#FF5555" ' +
+          'onclick="pgDel(\'' + nm + '\')">&#10005;</button>') +
+        '</div>';
     }
     html += '<div style="margin:8px 0"><button class="sm" onclick="pgEdit(null,false)">NEW PROGRAM</button></div>';
     document.getElementById('pglist').innerHTML = html;
@@ -1264,6 +1267,15 @@ function pgBRender(){
   }
   document.getElementById('pgbuild').innerHTML = html ||
     '<span style="color:#555;font-size:.75rem">no steps — ADD STEP to begin</span>';
+}
+async function pgDel(nm){
+  if (!await showConfirm('Delete program "' + nm + '"?', 'This cannot be undone', 'DELETE', true)) return;
+  try{
+    // The engine deletes on an empty-content save
+    var r = await fetch('/api/prog-put', { method:'POST', body: nm + '\n' });
+    if (!r.ok) alert(await r.text());
+    pgList();
+  }catch(e){}
 }
 async function pgSave(){
   var nm = document.getElementById('pgename').value.trim();
