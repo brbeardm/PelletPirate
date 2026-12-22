@@ -169,6 +169,7 @@ nav a.on{color:#FF6B35;font-weight:700;background:#1a1208}
   <div style="color:#555;font-size:.7rem;margin:4px 0">builder writes the text above (same file) &middot; modes: supersmoke smoke cook keepwarm task shutdown &middot; exits: temp time temp|time end (+task = ring the chore and hold for the done-press)</div>
   <div class="ebtns" style="margin-top:8px">
     <button class="sm" style="min-width:100px" onclick="pgSave()">SAVE</button>
+    <button class="sm" id="pgdelbtn" style="min-width:90px;color:#FF5555;border-color:#FF5555" onclick="pgEditorDel()">DELETE</button>
     <button class="sm" style="min-width:80px" onclick="document.getElementById('pgeditor').style.display='none'">CLOSE</button>
   </div>
   <div id="pgemsg" style="color:#FF4444;font-size:.8rem;min-height:1.1em"></div>
@@ -1148,22 +1149,40 @@ async function pgStop(){
 async function pgResume(){
   try{ await fetch('/api/prog-resume', { method:'POST' }); poll(); }catch(e){}
 }
+var pgCurName = '', pgCurFac = false;
 async function pgEdit(nm, fac){
   var ed = document.getElementById('pgeditor');
-  document.getElementById('pgemsg').textContent = fac ? 'Factory template — save under a new name to customize' : '';
+  pgCurName = nm || '';
+  pgCurFac = !!fac;
+  // The editor shows the program AS IT IS — no presumptive _2 copies.
+  // Factory templates can't be overwritten (engine refuses) or deleted;
+  // renaming one and saving makes it yours.
+  document.getElementById('pgemsg').textContent =
+    fac ? 'Factory template — rename it to save your own copy' : '';
+  document.getElementById('pgdelbtn').style.display = (nm && !fac) ? '' : 'none';
   if (nm) {
     try{
       var r = await fetch('/api/prog?f=' + nm);
       document.getElementById('pgetext').value = await r.text();
-      document.getElementById('pgename').value = fac ? nm + '_2' : nm;
+      document.getElementById('pgename').value = nm;
     }catch(e){ return; }
   } else {
     document.getElementById('pgename').value = '';
-    document.getElementById('pgetext').value = 'ver=1\nstep=cook,225,temp,160,\nstep=gate,0,ack,0,WRAP NOW\nstep=cook,250,temp,203,\nstep=keepwarm,165,end,0,DONE\n';
+    document.getElementById('pgetext').value = 'ver=1\nstep=cook,225,temp+task,160,WRAP NOW\nstep=cook,250,temp,203,\nstep=keepwarm,165,end,0,DONE\n';
   }
   pgBFromText(document.getElementById('pgetext').value);
   pgBRender();
   ed.style.display = 'block';
+}
+async function pgEditorDel(){
+  if (!pgCurName || pgCurFac) return;
+  if (!await showConfirm('Delete program "' + pgCurName + '"?', 'This cannot be undone', 'DELETE', true)) return;
+  try{
+    var r = await fetch('/api/prog-put', { method:'POST', body: pgCurName + '\n' });
+    if (!r.ok) { document.getElementById('pgemsg').textContent = await r.text(); return; }
+    document.getElementById('pgeditor').style.display = 'none';
+    pgList();
+  }catch(e){}
 }
 
 // --- Program builder: a recipe-table view over the step text (the text
