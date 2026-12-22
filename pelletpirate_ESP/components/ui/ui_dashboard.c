@@ -19,6 +19,7 @@
 
 #include "ui_dashboard.h"
 #include "ui_main_menu.h"
+#include "ui_cook_mode.h"
 #include "ui_set_probes.h"
 #include "ui.h"
 #include "ui_styles.h"
@@ -53,6 +54,8 @@ static lv_obj_t *s_lbl_noprobes;
 static lv_obj_t *s_lbl_next_goal;
 static lv_obj_t *s_lbl_cook_start;
 static lv_obj_t *s_btn_main;
+static lv_obj_t *s_btn_mode;        // Mode/Shutdown — one click from the
+                                    // dashboard (wife-test item 15)
 
 typedef struct {
     lv_obj_t *card;
@@ -72,6 +75,22 @@ static int s_focus;
 static dash_mode_t s_mode;
 static int s_adj_target;
 static lv_timer_t *s_enc_timer = NULL;
+
+// Pre-press jiggle undo (wife-test item 13): pushing the knob can turn it
+// a detent just before the click lands — remember what the last rotation
+// changed, and a click within the window restores it first.
+#define ROT_UNDO_WINDOW_US (300 * 1000)
+static int64_t s_rot_us = 0;
+static int s_rot_prev_focus = -1;    // NAV: focus before the last rotation
+static int s_rot_prev_target = -1;   // ADJUST: target before the last rotation
+
+// ADJUST-mode safety (item 14): inactivity auto-cancels without committing
+#define ADJUST_IDLE_EXIT_US (10LL * 1000 * 1000)
+static int64_t s_adj_last_act_us = 0;
+// Velocity step (item 10): a deliberate single detent moves 1°, a fast
+// spin moves 5°/detent — fine control and fast travel from one knob
+#define ADJ_FAST_DETENT_US (500 * 1000)
+static int64_t s_adj_last_rot_us = 0;
 
 // Active roster snapshot, rebuilt each update. slot >= 0 = a real probe
 // slot; slot < 0 = a DETECTED wireless probe not yet activated — it joins
@@ -109,11 +128,20 @@ static void open_probe_setup(int slot)
 }
 
 static int focus_main_index(void) { return s_roster_count + 1; }
+static int focus_mode_index(void) { return s_roster_count + 2; }
 static int cur_page(void)
 {
     if (s_focus >= 1 && s_focus <= s_roster_count)
         return (s_focus - 1) / CARDS_ON_SCREEN;
     return 0;
+}
+
+static void open_cook_mode(void)
+{
+    if (s_enc_timer) { lv_timer_delete(s_enc_timer); s_enc_timer = NULL; }
+    ui_encoder_set_direct(false);
+    s_screen = NULL;
+    ui_load_screen(ui_cook_mode_create());
 }
 
 static void update_adjust_display(void)
@@ -147,6 +175,8 @@ static void update_focus_visual(void)
 
     lv_obj_set_style_bg_color(s_btn_main,
         s_focus == focus_main_index() ? UI_COLOR_ACCENT : lv_color_hex(0x000000), 0);
+    lv_obj_set_style_bg_color(s_btn_mode,
+        s_focus == focus_mode_index() ? UI_COLOR_ACCENT : lv_color_hex(0x000000), 0);
 }
 
 static void dash_encoder_timer_cb(lv_timer_t *timer)
@@ -158,19 +188,31 @@ static void dash_encoder_timer_cb(lv_timer_t *timer)
     }
     int diff = encoder_get_diff();
     encoder_btn_event_t btn = encoder_get_button_event();
+    int64_t now = esp_timer_get_time();
 
     if (s_mode == DASH_MODE_NAV) {
         if (diff != 0) {
             int prev_page = cur_page();
+            s_rot_prev_focus = s_focus;
+            s_rot_us = now;
             s_focus += (diff > 0) ? 1 : -1;
             if (s_focus < 0) s_focus = 0;
-            if (s_focus > focus_main_index()) s_focus = focus_main_index();
+            if (s_focus > focus_mode_index()) s_focus = focus_mode_index();
             if (cur_page() != prev_page) ui_dashboard_update();  // page flip
             update_focus_visual();
         }
         if (btn == ENCODER_BTN_SHORT) {
+            // Press-jiggle undo: a rotation just before the click moved
+            // focus — the click means the item the user was LOOKING at
+            if (s_rot_prev_focus >= 0 && now - s_rot_us < ROT_UNDO_WINDOW_US) {
+                s_focus = s_rot_prev_focus;
+                ui_dashboard_update();
+                update_focus_visual();
+            }
+            s_rot_prev_focus = -1;
             if (s_focus == DASH_FOCUS_TARGET) {
                 s_mode = DASH_MODE_ADJUST;
+                s_adj_last_act_us = now;
                 update_focus_visual();
             } else if (s_focus >= 1 && s_focus <= s_roster_count) {
                 roster_ent_t *re = &s_roster[s_focus - 1];
@@ -184,18 +226,33 @@ static void dash_encoder_timer_cb(lv_timer_t *timer)
                 s_disc_last_us = 0;          // force a discovered refresh
                 ui_dashboard_update();
                 update_focus_visual();
+            } else if (s_focus == focus_mode_index()) {
+                open_cook_mode(); return;    // Shutdown one click away
             } else {
                 go_main_direct(); return;
             }
         }
+        if (btn == ENCODER_BTN_LONG) go_main_direct();
     } else {
+        // ADJUST mode
         if (diff != 0) {
-            s_adj_target += diff * 5;
+            // Velocity step: deliberate detents = 1°, a fast spin = 5°
+            int step = (now - s_adj_last_rot_us > ADJ_FAST_DETENT_US) ? 1 : 5;
+            s_adj_last_rot_us = now;
+            s_adj_last_act_us = now;
+            s_rot_prev_target = s_adj_target;
+            s_rot_us = now;
+            s_adj_target += diff * step;
             if (s_adj_target < TARGET_TEMP_MIN) s_adj_target = TARGET_TEMP_MIN;
             if (s_adj_target > TARGET_TEMP_MAX) s_adj_target = TARGET_TEMP_MAX;
             update_adjust_display();
         }
         if (btn == ENCODER_BTN_SHORT) {
+            // Press-jiggle undo: commit the number the user was looking at
+            if (s_rot_prev_target >= 0 && now - s_rot_us < ROT_UNDO_WINDOW_US) {
+                s_adj_target = s_rot_prev_target;
+            }
+            s_rot_prev_target = -1;
             ESP_LOGI(TAG, "Target confirmed: %d", s_adj_target);
             grill_state_lock();
             grill_state_get()->grill_target = s_adj_target;
@@ -203,9 +260,19 @@ static void dash_encoder_timer_cb(lv_timer_t *timer)
             grill_state_unlock();
             s_mode = DASH_MODE_NAV;
             update_focus_visual();
+        } else if (btn == ENCODER_BTN_LONG ||
+                   now - s_adj_last_act_us > ADJUST_IDLE_EXIT_US) {
+            // Cancel: hold backs out of adjust WITHOUT committing (wife-test
+            // item 14 — it used to warp to the main menu), and walking away
+            // auto-cancels so a stray click can't strand the dashboard here
+            grill_state_lock();
+            s_adj_target = grill_state_get()->grill_target;   // revert
+            grill_state_unlock();
+            s_rot_prev_target = -1;
+            s_mode = DASH_MODE_NAV;
+            update_focus_visual();
         }
     }
-    if (btn == ENCODER_BTN_LONG) go_main_direct();
 }
 
 lv_obj_t *ui_dashboard_create(void)
@@ -360,7 +427,7 @@ lv_obj_t *ui_dashboard_create(void)
     if (g) lv_group_remove_all_objs(g);
 
     s_btn_main = lv_button_create(s_screen);
-    lv_obj_set_size(s_btn_main, 110, 34);
+    lv_obj_set_size(s_btn_main, 86, 34);
     lv_obj_align(s_btn_main, LV_ALIGN_BOTTOM_LEFT, 8, -4);
     lv_obj_set_style_bg_color(s_btn_main, lv_color_hex(0x000000), 0);
     lv_obj_set_style_bg_opa(s_btn_main, LV_OPA_COVER, 0);
@@ -373,6 +440,23 @@ lv_obj_t *ui_dashboard_create(void)
     lv_obj_set_style_text_font(l1, &lv_font_montserrat_16, 0);
     lv_obj_set_style_text_color(l1, lv_color_hex(0xFFFFFF), 0);
     lv_obj_center(l1);
+
+    // Mode button: Smoke/Cook/SHUTDOWN are one click away — ending the cook
+    // used to be a three-screen journey (wife-test item 15)
+    s_btn_mode = lv_button_create(s_screen);
+    lv_obj_set_size(s_btn_mode, 86, 34);
+    lv_obj_align(s_btn_mode, LV_ALIGN_BOTTOM_LEFT, 102, -4);
+    lv_obj_set_style_bg_color(s_btn_mode, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_bg_opa(s_btn_mode, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(s_btn_mode, UI_COLOR_ACCENT, 0);
+    lv_obj_set_style_border_width(s_btn_mode, 2, 0);
+    lv_obj_set_style_radius(s_btn_mode, 4, 0);
+    lv_obj_set_style_shadow_width(s_btn_mode, 0, 0);
+    lv_obj_t *l2 = lv_label_create(s_btn_mode);
+    lv_label_set_text(l2, "Mode");
+    lv_obj_set_style_text_font(l2, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(l2, lv_color_hex(0xFFFFFF), 0);
+    lv_obj_center(l2);
 
     // Bottom-right stack: soonest goal countdown + fixed cook start time
     s_lbl_next_goal = lv_label_create(s_screen);
@@ -444,7 +528,14 @@ void ui_dashboard_update(void)
 
     char buf[64];
 
-    // Actuator pills: green = running (igniter red), dim = off
+    // Actuator pills: green = running (igniter red), dim = off. The fan
+    // pill shows its phase level when modulating ("62%" instead of "FAN")
+    int flpct = (int)(gs->fan_level * 100.0f + 0.5f);
+    if (gs->fan_on && flpct > 0 && flpct < 100) {
+        lv_label_set_text_fmt(s_lbl_act[0], "%d%%", flpct);
+    } else {
+        lv_label_set_text(s_lbl_act[0], "FAN");
+    }
     lv_obj_set_style_text_color(s_lbl_act[0],
         gs->fan_on ? UI_COLOR_GREEN : UI_COLOR_TEXT_DIM, 0);
     lv_obj_set_style_text_color(s_lbl_act[1],
@@ -498,7 +589,7 @@ void ui_dashboard_update(void)
     s_roster_count = rc;
 
     // Clamp focus if the roster shrank under it
-    if (s_focus > focus_main_index()) s_focus = focus_main_index();
+    if (s_focus > focus_mode_index()) s_focus = focus_mode_index();
 
     int page = cur_page();
     int pages = (rc + CARDS_ON_SCREEN - 1) / CARDS_ON_SCREEN;

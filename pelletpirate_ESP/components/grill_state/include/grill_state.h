@@ -131,6 +131,9 @@ typedef struct {
 
     // Actuators
     bool fan_on;
+    float fan_level;        // 0..1 power fraction (V5 phase control; 1.0 =
+                            // full-on, binary on non-phase builds) — lets
+                            // the UIs show "FAN 62%" instead of a bare pill
     bool auger_on;
     bool igniter_on;
 

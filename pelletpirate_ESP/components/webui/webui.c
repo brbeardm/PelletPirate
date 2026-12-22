@@ -88,7 +88,7 @@ static int build_status_json(char *buf, int len)
 
     int n = snprintf(buf, len,
                      "{\"gt\":%.1f,\"grtd\":%.1f,\"tgt\":%d,\"mode\":\"%s\",\"rssi\":%d,"
-                     "\"et\":%d,\"cs\":%lld,\"f\":%d,\"a\":%d,\"ig\":%d,"
+                     "\"et\":%d,\"cs\":%lld,\"f\":%d,\"fl\":%d,\"a\":%d,\"ig\":%d,"
                      "\"al\":%d,\"alc\":%d,\"alt\":\"%s\",\"pv\":%lu,\"sd\":%d,"
                      "\"gj\":%d,\"ps\":%d,"
 #if CONFIG_PELLETPIRATE_BOARD_V5
@@ -99,7 +99,8 @@ static int build_status_json(char *buf, int len)
                      grill_mode_name(gs->mode), rssi,
                      grill_state_get_elapsed_minutes(),
                      (long long)gs->cook_start_wall,
-                     gs->fan_on ? 1 : 0, gs->auger_on ? 1 : 0,
+                     gs->fan_on ? 1 : 0, (int)(gs->fan_level * 100.0f + 0.5f),
+                     gs->auger_on ? 1 : 0,
                      gs->igniter_on ? 1 : 0,
                      alarm ? 1 : 0, alarm_class, alarm_txt,
                      (unsigned long)profiles_revision(), sd_rem,

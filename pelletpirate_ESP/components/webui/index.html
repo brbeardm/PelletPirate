@@ -113,9 +113,11 @@ nav a.on{color:#FF6B35;font-weight:700;background:#1a1208}
 <div class="cur" id="gt">--</div>
 <div class="lbl">TARGET</div>
 <div class="tgt-row">
+  <button class="sm" id="dn1" style="min-width:42px;height:42px">&minus;1</button>
   <button id="dn">&minus;5</button>
   <div class="tgt" id="tgt">--</div>
   <button id="up">+5</button>
+  <button class="sm" id="up1" style="min-width:42px;height:42px">+1</button>
 </div>
 <div class="mode off" id="mode">connecting&hellip;</div>
 <div class="et" id="pel" style="display:none"></div>
@@ -438,7 +440,12 @@ function render(s){
     s.ssid ? s.ssid + '  (' + s.rssi + ' dBm)' : 'not connected';
   if (s.fw) document.getElementById('fwver').textContent = 'V' + s.fw;
   document.getElementById('gt').textContent = Math.round(s.gt) + '°F';
-  if (!pending && !typing) {
+  // Echo-guard: after sending a target, ignore the server's value until it
+  // echoes what we sent (or 5s passes) — a WS frame generated BEFORE the
+  // POST landed used to arrive after it and snap the display back, making
+  // +/- presses "not stick" (cook 2 bug, backlog item 9)
+  if (!pending && !typing &&
+      (Date.now() > tgtGuardUntil || s.tgt === tgtSentVal)) {
     tgtVal = s.tgt;
     document.getElementById('tgt').textContent = s.tgt + '°F';
   }
@@ -480,7 +487,10 @@ function render(s){
          ' ' + s.p[ngIdx].tg + '° ~' + Math.floor(ngBest/60) + ':' + ('0'+(ngBest%60)).slice(-2);
   document.getElementById('ng').textContent = ng;
 
-  document.getElementById('af').className = 'act' + (s.f ? ' on' : '');
+  var af = document.getElementById('af');
+  af.className = 'act' + (s.f ? ' on' : '');
+  // Modulating fan (V5 phase control) shows its power level on the pill
+  af.textContent = (s.f && s.fl > 0 && s.fl < 100) ? 'FAN ' + s.fl + '%' : 'FAN';
   document.getElementById('aa').className = 'act' + (s.a ? ' on' : '');
   document.getElementById('ai').className = 'act' + (s.ig ? ' on' : '');
 
@@ -677,19 +687,25 @@ function connectWS(){
   };
 }
 
+var tgtSentVal = null, tgtGuardUntil = 0;
+function tgtSent(v){ tgtSentVal = v; tgtGuardUntil = Date.now() + 5000; }
+
 function bump(delta){
   if (tgtVal === null) return;
   tgtVal = Math.min(499, Math.max(100, tgtVal + delta));
   document.getElementById('tgt').textContent = tgtVal + '°F';
   if (pending) clearTimeout(pending);
   pending = setTimeout(async function(){
-    try{ await fetch('/api/grill-target', { method:'POST', body:'' + tgtVal }); }
+    var v = tgtVal;
+    try{ await fetch('/api/grill-target', { method:'POST', body:'' + v }); tgtSent(v); }
     catch(e){}
     pending = null;
   }, 600);
 }
 document.getElementById('up').onclick = function(){ bump(5); };
 document.getElementById('dn').onclick = function(){ bump(-5); };
+document.getElementById('up1').onclick = function(){ bump(1); };
+document.getElementById('dn1').onclick = function(){ bump(-1); };
 
 var typing = false;
 document.getElementById('tgt').onclick = function(){
@@ -704,7 +720,7 @@ document.getElementById('tgt').onclick = function(){
     if (!isNaN(v)) tgtVal = Math.min(499, Math.max(100, v));
     host.textContent = tgtVal + '°F';
     typing = false;
-    try{ await fetch('/api/grill-target', { method:'POST', body: '' + tgtVal }); }
+    try{ await fetch('/api/grill-target', { method:'POST', body: '' + tgtVal }); tgtSent(tgtVal); }
     catch(e){}
   };
   inp.onkeydown = function(ev){ if (ev.key === 'Enter') inp.blur(); };

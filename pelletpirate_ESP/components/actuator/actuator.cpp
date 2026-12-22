@@ -80,9 +80,19 @@ static const double FAN_MIN_DUTY = 0.5;
 // Fuel starvation detector (COOK/KEEP_WARM): auger pegged while temp
 // dives = fuel not reaching the fire (empty hopper, bridging, jam).
 // Signature from the 2026-07-18 pellet-out: u=1.00, 260->215F in 4 min.
+// Cook 2 (2026-12-16) fired this FOUR times falsely — every one was lid
+// work (meat load, two wraps, the pull): a big cold dip pegs the PID and
+// matches the window math, but a WORKING fire starts recovering within a
+// minute or two while true starvation never does. So the signature must
+// now PERSIST: any inter-sample temp rise resets the confirm clock, and
+// only STARVE_CONFIRM_SEC of monotonic-or-flat decline with the auger
+// pegged rings the alarm. The 07-18 real event (4 min of steady decline,
+// zero recovery) still fires ~90s after the window fills.
 static const double STARVE_U_MIN = 0.95;      // auger effectively pegged
 static const double STARVE_DROP_F = 20.0;     // temp fell this much...
 static const double STARVE_WINDOW_SEC = 240;  // ...within this window
+static const double STARVE_CONFIRM_SEC = 90;  // signature must persist this long
+static const double STARVE_RISE_F = 2.0;      // 30s rise that counts as recovery
 // Bounded-P hybrid smoke: keep the feast/famine smolder engine but nudge
 // the famine length so temp stays near the target band. Target acts as a
 // band center, NOT a setpoint (set it low, ~170, for classic smoke temps).
@@ -435,17 +445,32 @@ static void actuator_task(void *arg)
         // the fire (empty hopper, bridged pellets, jammed auger). Alarm
         // only; the flame-out shutdown remains the enforcement layer.
         if ((mode == GRILL_MODE_COOK || mode == GRILL_MODE_KEEP_WARM) && !sensor_fault) {
+            static float s_starve_prev_sample = 0;
+            static bool s_starve_rising = false;
+            static double s_starve_cond_since = 0;
             if (now - s_starve_last_sample >= 30.0) {
                 s_starve_last_sample = now;
+                // Recovery detector: any meaningful 30s rise means fuel IS
+                // reaching the fire — reset the confirm clock
+                s_starve_rising = (s_starve_count > 0 &&
+                                   rtd >= s_starve_prev_sample + (float)STARVE_RISE_F);
+                s_starve_prev_sample = rtd;
                 s_starve_ring[s_starve_idx] = rtd;
                 s_starve_idx = (s_starve_idx + 1) % STARVE_RING;
                 if (s_starve_count < STARVE_RING) s_starve_count++;
             }
             if (s_starve_count >= STARVE_RING) {
                 float oldest = s_starve_ring[s_starve_idx];  // next write slot = oldest
-                bool starving = (s_u >= STARVE_U_MIN) &&
-                                (rtd <= oldest - (float)STARVE_DROP_F) &&
-                                !tending;   // a lid-open mimics starvation — stand down
+                bool signature = (s_u >= STARVE_U_MIN) &&
+                                 (rtd <= oldest - (float)STARVE_DROP_F) &&
+                                 !tending;  // a lid-open mimics starvation — stand down
+                if (!signature || s_starve_rising) {
+                    s_starve_cond_since = 0;
+                } else if (s_starve_cond_since == 0) {
+                    s_starve_cond_since = now;
+                }
+                bool starving = (s_starve_cond_since != 0 &&
+                                 (now - s_starve_cond_since) >= STARVE_CONFIRM_SEC);
                 grill_state_lock();
                 alarm_state_t pa = gs->pellet_alarm;
                 if (starving && pa == ALARM_IDLE) {
@@ -455,10 +480,12 @@ static void actuator_task(void *arg)
                 }
                 grill_state_unlock();
                 if (starving && pa == ALARM_IDLE) {
-                    ESP_LOGE(TAG, "PELLET STARVATION suspected: u=%.2f, %.0fF -> %.0fF over %.0fs",
-                             s_u, oldest, rtd, STARVE_WINDOW_SEC);
+                    ESP_LOGE(TAG, "PELLET STARVATION suspected: u=%.2f, %.0fF -> %.0fF over %.0fs, no recovery for %.0fs",
+                             s_u, oldest, rtd, STARVE_WINDOW_SEC, STARVE_CONFIRM_SEC);
                     cooklog_event("auto", "CHECK PELLETS: auger max, temp %.0fF falling", rtd);
                 }
+            } else {
+                s_starve_cond_since = 0;
             }
         } else {
             s_starve_count = 0;
@@ -510,6 +537,8 @@ static void actuator_task(void *arg)
         grill_state_lock();
         bool fan_was_on = gs->fan_on;
         gs->fan_on = fan;
+        gs->fan_level = !fan ? 0.0f
+                        : (fan_level >= 0.0 ? (float)fan_level : 1.0f);
         gs->auger_on = aug;
         gs->igniter_on = ign;
         gs->pid_u = (float)s_u;
