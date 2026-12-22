@@ -166,7 +166,7 @@ nav a.on{color:#FF6B35;font-weight:700;background:#1a1208}
   <div style="margin:8px 0"><button class="sm" style="border-color:#00D4AA;color:#00D4AA" onclick="pgBAdd()">+ ADD STEP</button></div>
   <textarea id="pgetext" rows="7" spellcheck="false" onchange="pgBFromText(this.value);pgBRender()"
     style="background:#111;color:#eee;border:2px solid #555;border-radius:8px;font-size:.8rem;font-family:monospace;padding:8px;width:95%"></textarea>
-  <div style="color:#555;font-size:.7rem;margin:4px 0">builder writes the text above (same file) &middot; modes: supersmoke smoke cook keepwarm gate shutdown &middot; exits: temp time temp|time ack end</div>
+  <div style="color:#555;font-size:.7rem;margin:4px 0">builder writes the text above (same file) &middot; modes: supersmoke smoke cook keepwarm task shutdown &middot; exits: temp time temp|time end (+task = ring the chore and hold for the done-press)</div>
   <div class="ebtns" style="margin-top:8px">
     <button class="sm" style="min-width:100px" onclick="pgSave()">SAVE</button>
     <button class="sm" style="min-width:80px" onclick="document.getElementById('pgeditor').style.display='none'">CLOSE</button>
@@ -1163,15 +1163,18 @@ async function pgEdit(nm, fac){
   ed.style.display = 'block';
 }
 
-// --- Program builder: a dropdown view over the step text (the text stays
-// the single source of truth — the builder reads and rewrites it) ---
+// --- Program builder: a recipe-table view over the step text (the text
+// stays the single source of truth — the builder reads and rewrites it).
+// One row per recipe stage: pit setting · until · THEN TASK (the chore the
+// grill rings and waits on — glaze, wrap, foil). Standalone "task" rows are
+// pure checkpoints; "shutdown" rows end the cook with an optional rest
+// reminder. gate/ack never appear here (legacy tokens still parse).
 var pgB = [];
-var PGMODES = ['supersmoke','smoke','cook','keepwarm','gate','shutdown'];
+var PGMODES = ['supersmoke','smoke','cook','keepwarm','task','shutdown'];
 var PGEXITS = [
   { v:'temp',      t:'meat temp ≥' },
   { v:'time',      t:'minutes' },
   { v:'temp|time', t:'temp OR time' },
-  { v:'ack',       t:'wait for ACK' },
   { v:'end',       t:'hold here' }
 ];
 function pgBFromText(t){
@@ -1180,8 +1183,12 @@ function pgBFromText(t){
     if (l.slice(0,5) !== 'step=') return;
     var f = l.slice(5).split(',');
     if (f.length < 4) return;
+    var m = (f[0] === 'gate') ? 'task' : f[0];
+    var ex = f[2], task = false;
+    if (ex.slice(-5) === '+task') { task = true; ex = ex.slice(0, -5); }
+    if (ex === 'ack') ex = 'task';
     var v = String(f[3]).split('|');
-    pgB.push({ m:f[0], tg:parseInt(f[1],10)||0, ex:f[2],
+    pgB.push({ m:m, tg:parseInt(f[1],10)||0, ex:ex, task:task,
                v1:parseInt(v[0],10)||0, v2:parseInt(v[1],10)||0,
                note:f.slice(4).join(',')||'' });
   });
@@ -1189,10 +1196,19 @@ function pgBFromText(t){
 function pgBToText(){
   var t = 'ver=1\nname=' + (document.getElementById('pgename').value.trim()||'program') + '\n';
   pgB.forEach(function(s){
-    var noTgt = (s.m === 'gate' || s.m === 'shutdown');
+    if (s.m === 'task') {
+      t += 'step=task,0,task,0,' + (s.note||'') + '\n';
+      return;
+    }
+    if (s.m === 'shutdown') {
+      t += 'step=shutdown,0,end,' + (s.v1||0) + ',' + (s.note||'') + '\n';
+      return;
+    }
+    // A non-empty task text on a temp/time stage = ring-and-hold (+task)
+    var plus = (s.note && s.ex !== 'end') ? '+task' : '';
     var val = s.ex === 'temp|time' ? s.v1 + '|' + s.v2
-            : (s.ex === 'ack' || s.ex === 'end') ? 0 : s.v1;
-    t += 'step=' + s.m + ',' + (noTgt ? 0 : s.tg) + ',' + s.ex + ',' + val +
+            : (s.ex === 'end') ? 0 : s.v1;
+    t += 'step=' + s.m + ',' + s.tg + ',' + s.ex + plus + ',' + val +
          ',' + (s.note||'') + '\n';
   });
   document.getElementById('pgetext').value = t;
@@ -1201,15 +1217,15 @@ function pgBSet(i, f, v){
   var s = pgB[i];
   if (f === 'tg' || f === 'v1' || f === 'v2') s[f] = parseInt(v,10)||0;
   else s[f] = v;
-  if (f === 'm') {           // modes imply their exit rules
-    if (v === 'gate') s.ex = 'ack';
-    else if (v === 'shutdown') s.ex = 'end';
-    else if (s.ex === 'ack') s.ex = 'temp';
+  if (f === 'm') {
+    if (v === 'shutdown' && !s.v1) s.v1 = 0;   // rest minutes live in v1
+    if (v === 'task' || v === 'shutdown') s.ex = 'end';
+    else if (s.ex === 'end' || s.ex === 'task') s.ex = 'temp';
   }
   pgBToText();
   pgBRender();
 }
-function pgBAdd(){ pgB.push({ m:'cook', tg:225, ex:'temp', v1:160, v2:0, note:'' }); pgBToText(); pgBRender(); }
+function pgBAdd(){ pgB.push({ m:'cook', tg:225, ex:'temp', task:false, v1:160, v2:0, note:'' }); pgBToText(); pgBRender(); }
 function pgBDel(i){ pgB.splice(i,1); pgBToText(); pgBRender(); }
 function pgBUp(i){ if (i>0){ var s=pgB.splice(i,1)[0]; pgB.splice(i-1,0,s); pgBToText(); pgBRender(); } }
 function pgBRender(){
@@ -1217,24 +1233,34 @@ function pgBRender(){
   var inp = 'background:#111;color:#eee;border:1px solid #555;border-radius:6px;padding:5px;font-size:.78rem';
   for (var i = 0; i < pgB.length; i++) {
     var s = pgB[i];
-    var noTgt = (s.m === 'gate' || s.m === 'shutdown');
-    var fixedEx = (s.m === 'gate' || s.m === 'shutdown');
-    html += '<div style="border:1px solid #333;border-radius:8px;padding:6px;margin:5px 0;font-size:.78rem;color:#888">' +
-      '<b style="color:#00D4AA">' + (i+1) + '</b> ' +
+    var row = '<b style="color:#00D4AA">' + (i+1) + '</b> ' +
       '<select style="' + inp + ';width:104px" onchange="pgBSet(' + i + ',\'m\',this.value)">' +
         PGMODES.map(function(m){ return '<option' + (m===s.m?' selected':'') + '>' + m + '</option>'; }).join('') +
-      '</select>' +
-      (noTgt ? '' : ' @<input type="number" min="100" max="499" value="' + s.tg + '" style="' + inp + ';width:56px" onchange="pgBSet(' + i + ',\'tg\',this.value)">°') +
-      ' until <select style="' + inp + ';width:108px"' + (fixedEx ? ' disabled' : '') + ' onchange="pgBSet(' + i + ',\'ex\',this.value)">' +
-        PGEXITS.map(function(e){ return '<option value="' + e.v + '"' + (e.v===s.ex?' selected':'') + '>' + e.t + '</option>'; }).join('') +
-      '</select>' +
-      (s.ex==='temp'||s.ex==='temp|time' ? ' <input type="number" min="50" max="400" value="' + s.v1 + '" style="' + inp + ';width:52px" onchange="pgBSet(' + i + ',\'v1\',this.value)">°' : '') +
-      (s.ex==='time' ? ' <input type="number" min="1" max="1440" value="' + s.v1 + '" style="' + inp + ';width:56px" onchange="pgBSet(' + i + ',\'v1\',this.value)">min' : '') +
-      (s.ex==='temp|time' ? ' or <input type="number" min="1" max="1440" value="' + s.v2 + '" style="' + inp + ';width:56px" onchange="pgBSet(' + i + ',\'v2\',this.value)">min' : '') +
-      ' <input type="text" placeholder="note" value="' + esc(s.note).replace(/"/g,'&quot;') + '" style="' + inp + ';width:110px" onchange="pgBSet(' + i + ',\'note\',this.value)">' +
-      ' <button class="sm" style="height:26px;min-width:26px;font-size:.7rem" onclick="pgBUp(' + i + ')">&#8593;</button>' +
-      '<button class="sm" style="height:26px;min-width:26px;font-size:.7rem;color:#FF5555;border-color:#FF5555" onclick="pgBDel(' + i + ')">&#10005;</button>' +
-      '</div>';
+      '</select>';
+    if (s.m === 'task') {
+      row += ' <input type="text" placeholder="the chore (grill waits for the done-press)" value="' +
+        esc(s.note).replace(/"/g,'&quot;') + '" style="' + inp + ';width:230px" onchange="pgBSet(' + i + ',\'note\',this.value)">';
+    } else if (s.m === 'shutdown') {
+      row += ' burn-off · rest <input type="number" min="0" max="240" value="' + (s.v1||0) +
+        '" style="' + inp + ';width:52px" onchange="pgBSet(' + i + ',\'v1\',this.value)">min' +
+        ' <input type="text" placeholder="done message" value="' + esc(s.note).replace(/"/g,'&quot;') +
+        '" style="' + inp + ';width:140px" onchange="pgBSet(' + i + ',\'note\',this.value)">';
+    } else {
+      row += ' @<input type="number" min="100" max="499" value="' + s.tg + '" style="' + inp + ';width:56px" onchange="pgBSet(' + i + ',\'tg\',this.value)">°' +
+        ' until <select style="' + inp + ';width:104px" onchange="pgBSet(' + i + ',\'ex\',this.value)">' +
+          PGEXITS.map(function(e){ return '<option value="' + e.v + '"' + (e.v===s.ex?' selected':'') + '>' + e.t + '</option>'; }).join('') +
+        '</select>' +
+        (s.ex==='temp'||s.ex==='temp|time' ? ' <input type="number" min="50" max="400" value="' + s.v1 + '" style="' + inp + ';width:52px" onchange="pgBSet(' + i + ',\'v1\',this.value)">°' : '') +
+        (s.ex==='time' ? ' <input type="number" min="1" max="1440" value="' + s.v1 + '" style="' + inp + ';width:56px" onchange="pgBSet(' + i + ',\'v1\',this.value)">min' : '') +
+        (s.ex==='temp|time' ? ' or <input type="number" min="1" max="1440" value="' + s.v2 + '" style="' + inp + ';width:56px" onchange="pgBSet(' + i + ',\'v2\',this.value)">min' : '') +
+        (s.ex!=='end' ? '<br><span style="margin-left:18px">then task: <input type="text" placeholder="none — advance silently" value="' +
+          esc(s.note).replace(/"/g,'&quot;') + '" style="' + inp + ';width:220px" onchange="pgBSet(' + i + ',\'note\',this.value)"></span>'
+         : ' <input type="text" placeholder="hold note" value="' + esc(s.note).replace(/"/g,'&quot;') +
+           '" style="' + inp + ';width:140px" onchange="pgBSet(' + i + ',\'note\',this.value)">');
+    }
+    row += ' <button class="sm" style="height:26px;min-width:26px;font-size:.7rem" onclick="pgBUp(' + i + ')">&#8593;</button>' +
+      '<button class="sm" style="height:26px;min-width:26px;font-size:.7rem;color:#FF5555;border-color:#FF5555" onclick="pgBDel(' + i + ')">&#10005;</button>';
+    html += '<div style="border:1px solid #333;border-radius:8px;padding:6px;margin:5px 0;font-size:.78rem;color:#888">' + row + '</div>';
   }
   document.getElementById('pgbuild').innerHTML = html ||
     '<span style="color:#555;font-size:.75rem">no steps — ADD STEP to begin</span>';

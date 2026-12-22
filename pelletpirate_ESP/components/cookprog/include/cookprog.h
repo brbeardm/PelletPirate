@@ -33,7 +33,8 @@
 extern "C" {
 #endif
 
-#define COOKPROG_MAX_STEPS 8
+#define COOKPROG_MAX_STEPS 16   // recipe-style programs (one row per stage
+                                // + tasks) need room: Bourbon_Cherry_Ham = 7
 #define COOKPROG_NAME_MAX  32
 
 typedef struct {

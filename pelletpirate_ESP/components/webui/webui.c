@@ -578,8 +578,8 @@ static esp_err_t log_get_handler(httpd_req_t *req)
 // GET /api/programs — names; '*' prefix marks read-only factory templates
 static esp_err_t prog_list_handler(httpd_req_t *req)
 {
-    char names[12][COOKPROG_NAME_MAX];
-    int count = cookprog_list(names, 12);
+    char names[16][COOKPROG_NAME_MAX];
+    int count = cookprog_list(names, 16);
     char buf[512];
     int n = snprintf(buf, sizeof(buf), "[");
     for (int i = 0; i < count && n < (int)sizeof(buf) - 48; i++) {

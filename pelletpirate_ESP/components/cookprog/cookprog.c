@@ -34,10 +34,14 @@ typedef struct {
     step_mode_t mode;
     int target;             // pit target for cook/keepwarm; band center for smoke
     step_exit_t exit;
-    int value;              // temp F or minutes
+    int value;              // temp F or minutes; shutdown: rest-reminder minutes
     int value2;             // temp|time exits: the minutes bound (whichever
                             // first — the cold-weather escape hatch for a
                             // smoke phase that never reaches temp)
+    bool task;              // "+task": when the exit condition hits, ring the
+                            // note as a TASK (glaze, wrap, foil...) and hold
+                            // the pit until the human marks it done — recipes
+                            // read one row per stage instead of stage+gate
     char note[32];
 } prog_step_t;
 
@@ -82,6 +86,18 @@ static const factory_t s_factory[] = {
       "step=smoke,170,temp|time,125|240,SMOKE PHASE\n"
       "step=cook,225,temp,203,RIDE TO DONE\n"
       "step=shutdown,0,end,0,DONE - burn-off started\n" },
+    // The recipe-flow showcase: one row per recipe stage via +task exits
+    // (ring the chore, hold the pit, wait for the done-press), ending in a
+    // self-shutdown with a 20-minute rest reminder. User's recipe, 12-22.
+    { "Bourbon_Cherry_Ham",
+      "ver=1\nname=Bourbon_Cherry_Ham\n"
+      "step=supersmoke,190,time+task,40,FOIL + 1/2 CUP APPLE JUICE\n"
+      "step=cook,325,temp+task,110,REMOVE FOIL + GLAZE 1 thin\n"
+      "step=cook,325,temp+task,120,GLAZE 2 generous\n"
+      "step=cook,325,temp+task,130,GLAZE 3 - let set\n"
+      "step=cook,325,temp+task,135,FINAL THIN GLAZE - watch it\n"
+      "step=cook,350,temp+task,140,PULL + TENT IN FOIL\n"
+      "step=shutdown,0,end,20,HAM DONE - resting 20 min\n" },
 };
 #define FACTORY_COUNT (sizeof(s_factory) / sizeof(s_factory[0]))
 
@@ -95,10 +111,12 @@ static char s_name[COOKPROG_NAME_MAX];
 static prog_step_t s_steps[COOKPROG_MAX_STEPS];
 static int s_count = 0;
 static int s_idx = 0;
-static int s_driver = 0;                // meat probe 0-3
+static int s_driver = 0;                // meat probe slot 0-7
 static double s_step_start = 0;         // engine time at step entry
 static double s_fault_since = 0;        // driver probe reading 0.0
+static bool s_task_pending = false;     // +task fired, waiting for done-press
 static grill_mode_t s_cmd_mode = GRILL_MODE_OFF;   // last mode WE commanded
+static esp_timer_handle_t s_rest_timer = NULL;     // post-shutdown reminder
 
 static double now_s(void) { return (double)esp_timer_get_time() / 1e6; }
 
@@ -129,23 +147,30 @@ static grill_mode_t step_grill_mode(step_mode_t m)
 
 static bool parse_step(const char *line, prog_step_t *st)
 {
-    char mode[16] = "", exi[12] = "", val[16] = "", note[32] = "";
+    char mode[16] = "", exi[20] = "", val[16] = "", note[32] = "";
     int target = 0;
     // step=<mode>,<target>,<exit>,<value>,<note...>
     // value is parsed as text so OR exits can carry both bounds: "125|240"
-    int n = sscanf(line, "%15[^,],%d,%11[^,],%15[^,],%31[^\n\r]",
+    int n = sscanf(line, "%15[^,],%d,%19[^,],%15[^,],%31[^\n\r]",
                    mode, &target, exi, val, note);
     if (n < 4) return false;
     if      (strcmp(mode, "supersmoke") == 0) st->mode = STEP_SUPERSMOKE;
     else if (strcmp(mode, "smoke") == 0)      st->mode = STEP_SMOKE;
     else if (strcmp(mode, "cook") == 0)       st->mode = STEP_COOK;
     else if (strcmp(mode, "keepwarm") == 0)   st->mode = STEP_KEEPWARM;
-    else if (strcmp(mode, "gate") == 0)       st->mode = STEP_GATE;
+    else if (strcmp(mode, "gate") == 0)       st->mode = STEP_GATE;   // legacy
+    else if (strcmp(mode, "task") == 0)       st->mode = STEP_GATE;
     else if (strcmp(mode, "shutdown") == 0)   st->mode = STEP_SHUTDOWN;
     else return false;
+    // "+task" rings the note as a TASK when the condition hits, then holds
+    // for the done-press — one recipe row instead of stage + gate
+    st->task = false;
+    char *plus = strstr(exi, "+task");
+    if (plus && plus[5] == '\0') { st->task = true; *plus = '\0'; }
     if      (strcmp(exi, "temp") == 0)      st->exit = EXIT_TEMP;
     else if (strcmp(exi, "time") == 0)      st->exit = EXIT_TIME;
-    else if (strcmp(exi, "ack") == 0)       st->exit = EXIT_ACK;
+    else if (strcmp(exi, "ack") == 0)       st->exit = EXIT_ACK;      // legacy
+    else if (strcmp(exi, "task") == 0)      st->exit = EXIT_ACK;
     else if (strcmp(exi, "end") == 0)       st->exit = EXIT_END;
     else if (strcmp(exi, "temp|time") == 0) st->exit = EXIT_TEMP_OR_TIME;
     else return false;
@@ -160,11 +185,14 @@ static bool parse_step(const char *line, prog_step_t *st)
         st->value = atoi(val);
         if (st->exit == EXIT_TEMP && (st->value < 50 || st->value > 400)) return false;
         if (st->exit == EXIT_TIME && (st->value < 1 || st->value > 24 * 60)) return false;
+        // shutdown reuses value as the optional rest-reminder minutes
+        if (st->mode == STEP_SHUTDOWN && (st->value < 0 || st->value > 240)) return false;
     }
     st->target = target;
     strlcpy(st->note, note, sizeof(st->note));
-    // Gates must wait on ack, and only gates may
+    // Standalone tasks (gates) wait on the done-press, and only they may
     if ((st->mode == STEP_GATE) != (st->exit == EXIT_ACK)) return false;
+    if (st->exit == EXIT_ACK || st->exit == EXIT_END) st->task = false;
     // A shutdown step is terminal by definition
     if (st->mode == STEP_SHUTDOWN && st->exit != EXIT_END) return false;
     return true;
@@ -322,17 +350,30 @@ static void command_pit(grill_mode_t mode, int target)
     s_cmd_mode = mode;
 }
 
+// Post-shutdown rest reminder ("tent 20 min, then carve"): the program is
+// already retired when this fires, but prog_alarm still reaches the banner
+// and the phone through the normal alarm plumbing.
+static void rest_timer_cb(void *arg)
+{
+    set_prog_alarm("REST DONE - carve and serve!", true);
+    cooklog_event("auto", "PROFILE rest reminder fired");
+}
+
 static void enter_step(void)
 {
     prog_step_t *st = &s_steps[s_idx];
     s_step_start = now_s();
     s_fault_since = 0;
+    s_task_pending = false;
 
     if (st->mode == STEP_GATE) {
-        // Pit keeps doing whatever the previous step set; the gate is a
-        // human checkpoint
-        set_prog_alarm(st->note[0] ? st->note : "PROFILE GATE - ack to continue", false);
-        cooklog_event("auto", "PROFILE %s step %d/%d GATE: %s",
+        // Pit keeps doing whatever the previous step set; a standalone
+        // task is a human checkpoint
+        char buf[48];
+        snprintf(buf, sizeof(buf), "TASK: %s",
+                 st->note[0] ? st->note : "press when done");
+        set_prog_alarm(buf, false);
+        cooklog_event("auto", "PROFILE %s step %d/%d TASK: %s",
                       s_name, s_idx + 1, s_count, st->note);
         return;
     }
@@ -351,6 +392,14 @@ static void enter_step(void)
         command_pit(GRILL_MODE_SHUTDOWN, 0);
         set_prog_alarm(st->note[0] ? st->note
                                    : "PROFILE COMPLETE - burn-off started", true);
+        // Optional rest reminder: shutdown's value = minutes until the
+        // "carve and serve" ping (0 = none)
+        if (st->value > 0 && s_rest_timer) {
+            esp_timer_stop(s_rest_timer);   // no-op if not running
+            esp_timer_start_once(s_rest_timer,
+                                 (uint64_t)st->value * 60ULL * 1000000ULL);
+            ESP_LOGI(TAG, "rest reminder armed: %d min", st->value);
+        }
         return;
     }
 
@@ -377,6 +426,7 @@ static void stop_program(const char *why, const char *source)
     s_running = false;
     s_paused = false;
     s_igniting = false;
+    s_task_pending = false;
     clear_prog_alarm();
     persist_run_state();
 }
@@ -438,7 +488,9 @@ static void engine_task(void *arg)
 
         // Driver probe fault: hold the step, alarm after a grace period.
         // Never advance blind — pit control itself is still healthy.
-        if (st->exit == EXIT_TEMP) {
+        // (Not while a TASK is ringing: the chore may legitimately involve
+        // pulling the probe — the done-press is the authority then.)
+        if (st->exit == EXIT_TEMP && !s_task_pending) {
             if (drv_temp <= 0) {
                 if (s_fault_since == 0) s_fault_since = now_s();
                 else if (now_s() - s_fault_since > 60 && pa == ALARM_IDLE) {
@@ -453,30 +505,56 @@ static void engine_task(void *arg)
             }
         }
 
+        // Task pending: the exit condition already hit and rang the TASK —
+        // the pit holds this step's settings until the human marks it done
+        if (s_task_pending) {
+            if (pa == ALARM_ACKED || pa == ALARM_IDLE) {
+                clear_prog_alarm();
+                cooklog_event("auto", "PROFILE %s task done: %s", s_name, st->note);
+                advance_step();
+            }
+            xSemaphoreGive(s_mutex);
+            continue;
+        }
+
         // Exit conditions (latch one-way: crossing once is crossing forever)
+        bool cond = false;
         switch (st->exit) {
         case EXIT_TEMP:
-            if (drv_temp >= (float)st->value) advance_step();
+            cond = (drv_temp >= (float)st->value);
             break;
         case EXIT_TIME:
-            if (now_s() - s_step_start >= (double)st->value * 60.0) advance_step();
+            cond = (now_s() - s_step_start >= (double)st->value * 60.0);
             break;
         case EXIT_TEMP_OR_TIME:
             // Whichever first. The time bound also means a driver-probe
             // fault can't strand this step (no fault-hold for OR exits).
-            if ((drv_temp > 0 && drv_temp >= (float)st->value) ||
-                now_s() - s_step_start >= (double)st->value2 * 60.0)
-                advance_step();
+            cond = (drv_temp > 0 && drv_temp >= (float)st->value) ||
+                   now_s() - s_step_start >= (double)st->value2 * 60.0;
             break;
         case EXIT_ACK:
             if (pa == ALARM_ACKED || pa == ALARM_IDLE) {
                 clear_prog_alarm();
-                cooklog_event("auto", "PROFILE %s gate passed: %s", s_name, st->note);
+                cooklog_event("auto", "PROFILE %s task done: %s", s_name, st->note);
                 advance_step();
             }
             break;
         case EXIT_END:
             break;   // terminal hold: sit here until the human ends the cook
+        }
+        if (cond) {
+            if (st->task) {
+                // Condition met -> ring the chore, hold the pit, wait
+                char buf[48];
+                snprintf(buf, sizeof(buf), "TASK: %s",
+                         st->note[0] ? st->note : "press when done");
+                s_task_pending = true;
+                set_prog_alarm(buf, false);
+                cooklog_event("auto", "PROFILE %s step %d/%d TASK: %s",
+                              s_name, s_idx + 1, s_count, st->note);
+            } else {
+                advance_step();
+            }
         }
 
         xSemaphoreGive(s_mutex);
@@ -530,6 +608,8 @@ bool cookprog_run(const char *name, int driver, const char *source)
     s_idx = 0;
     s_running = true;
     s_paused = false;
+    s_task_pending = false;
+    if (s_rest_timer) esp_timer_stop(s_rest_timer);   // stale reminder dies
 
     grill_state_lock();
     grill_mode_t mode = grill_state_get()->mode;
@@ -587,28 +667,34 @@ void cookprog_get_status(cookprog_status_t *out)
         prog_step_t *st = &s_steps[s_idx];
         char dlbl[8];
         grill_state_probe_label(s_driver, dlbl, sizeof(dlbl));
+        int tn = 0;
         switch (st->exit) {
         case EXIT_TEMP:
-            snprintf(out->step_text, sizeof(out->step_text), "%s %d until %s >= %d",
-                     step_mode_tok(st->mode), st->target, dlbl, st->value);
+            tn = snprintf(out->step_text, sizeof(out->step_text),
+                          "%s %d until %s >= %d",
+                          step_mode_tok(st->mode), st->target, dlbl, st->value);
             break;
         case EXIT_TEMP_OR_TIME:
-            snprintf(out->step_text, sizeof(out->step_text),
-                     "%s %d until %s >= %d or %d min",
-                     step_mode_tok(st->mode), st->target, dlbl, st->value,
-                     st->value2);
+            tn = snprintf(out->step_text, sizeof(out->step_text),
+                          "%s %d until %s >= %d or %d min",
+                          step_mode_tok(st->mode), st->target, dlbl, st->value,
+                          st->value2);
             break;
         case EXIT_TIME:
-            snprintf(out->step_text, sizeof(out->step_text), "%s %d for %d min",
-                     step_mode_tok(st->mode), st->target, st->value);
+            tn = snprintf(out->step_text, sizeof(out->step_text), "%s %d for %d min",
+                          step_mode_tok(st->mode), st->target, st->value);
             break;
         case EXIT_ACK:
-            snprintf(out->step_text, sizeof(out->step_text), "GATE: %s", st->note);
+            snprintf(out->step_text, sizeof(out->step_text), "TASK: %s", st->note);
             break;
         default:
             snprintf(out->step_text, sizeof(out->step_text), "%s %d (hold) - %s",
                      step_mode_tok(st->mode), st->target, st->note);
             break;
+        }
+        if (st->task && tn > 0 && tn < (int)sizeof(out->step_text)) {
+            snprintf(out->step_text + tn, sizeof(out->step_text) - tn,
+                     s_task_pending ? " - TASK: %s" : " then task: %s", st->note);
         }
     }
     xSemaphoreGive(s_mutex);
@@ -649,6 +735,12 @@ void cookprog_init(void)
         }
         nvs_close(h);
     }
+
+    const esp_timer_create_args_t rest_args = {
+        .callback = rest_timer_cb,
+        .name = "prog_rest",
+    };
+    esp_timer_create(&rest_args, &s_rest_timer);
 
     xTaskCreate(engine_task, "cookprog", 4096, NULL, 3, NULL);
     if (s_running) {
